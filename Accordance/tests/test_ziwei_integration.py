@@ -33,13 +33,15 @@ class ZiweiIntegrationTests(unittest.TestCase):
     def test_cli_summary_then_optional_details(self):
         for expand in ("", "y"):
             out = io.StringIO()
-            answers = ["1990-1-1", "12", "30", "男", "", expand]
+            answers = ["1990-1-1", "12", "30", "男", "", "2023-1-22" if expand else "", expand]
             with patch("builtins.input", side_effect=answers), redirect_stdout(out), patch(
                 "modules.ziwei.build_duplicate_decision", return_value={"is_duplicate": False}
             ), patch("modules.ziwei.record_question"):
                 run_ziwei_analysis()
             self.assertIn("命宫主星为天梁", out.getvalue())
             self.assertEqual("【十二宫星曜】" in out.getvalue(), bool(expand))
+            self.assertEqual("【运限四化】" in out.getvalue(), bool(expand))
+            self.assertEqual("查询日 2023-01-22" in out.getvalue(), bool(expand))
 
     def test_history_matches_plate_not_raw_birth_fields(self):
         def key(hour=12, minute=30, gender="男"):
@@ -124,7 +126,12 @@ class ZiweiIntegrationTests(unittest.TestCase):
         self.assertEqual(html.count("data-palace="), 12)
         self.assertEqual(html.count("data-info="), 12)
         self.assertEqual(html.count('aria-pressed="true"'), 1)
-        self.assertEqual(html.count('<b title="'), 4)
+        self.assertEqual(html.count('data-layer-choice="'), 4)
+        for index, layer in enumerate(("本命", "大限", "流年", "流月")):
+            self.assertEqual(html.count(f'data-hua-layer="{index}" title="{layer} · '), 4)
+            stars = html.split('class="ziwei-key"')[1]
+            hidden = " hidden" if index else ""
+            self.assertEqual(stars.count(f'<b data-hua-layer="{index}"{hidden}>化'), 4)
         self.assertEqual(html.count('class="ziwei-years current"'), 1)
         fields = html.split('data-palace="')[1:]
         self.assertEqual([int(field.split('"')[0]) for field in fields],
@@ -133,9 +140,37 @@ class ZiweiIntegrationTests(unittest.TestCase):
         self.assertIn("武曲化禄", tianzhai)
         self.assertIn("文曲化忌", tianzhai)
 
+    def test_web_period_date_changes_only_the_period_context(self):
+        template = templates.get_template("partials/result.html")
+        with patch("web.services.check_duplicate", return_value={"is_duplicate": False}), patch(
+            "web.services.record_question", return_value=True
+        ) as record:
+            for ref, label, count in [
+                ("1992-03-01", "童限", 4), ("2023-01-22", "大限", 4), ("2100-12-31", None, 3),
+            ]:
+                payload = self.payload.model_copy(update={"as_of": ref})
+                if label is None:
+                    payload.birth_date = "1901-01-01"
+                result = run_divination("ziwei", payload, "client")
+                chart = result["raw_result"]["ziwei"]
+                self.assertEqual(chart["as_of"], ref)
+                self.assertNotIn(ref, str(record.call_args))
+                html = template.render(key="ziwei", feature=FEATURES["ziwei"], result=result)
+                self.assertEqual(html.count("data-layer-choice="), count)
+                if label is not None:
+                    self.assertEqual(chart["periods"]["decade"]["name"], label)
+                    self.assertIn(f"<span>{label}<small>", html)
+                else:
+                    self.assertIn("仅列流年与流月", html)
+                if ref == "2023-01-22":
+                    self.assertIn("贪狼在子女，本命化权，大限化禄，流年化忌", html)
+                    self.assertIn("农历 2023–2032 年", html)
+            self.assertEqual(record.call_args_list[0], record.call_args_list[1])
+
     def test_bad_inputs_do_not_write_history(self):
         with patch("web.services.record_question") as record, patch("web.services.check_duplicate") as check:
-            for args in ({"gender": ""}, {"birth_hour": None}, {"birth_date": "2025-2-29"}):
+            for args in ({"gender": ""}, {"birth_hour": None}, {"birth_date": "2025-2-29"},
+                         {"as_of": "1989-12-31"}, {"as_of": "2101-1-1"}, {"as_of": "2025-2-29"}):
                 with self.assertRaises(ValueError):
                     run_divination("ziwei", self.payload.model_copy(update=args), "client")
             for args in ({"birth_hour": True}, {"longitude": "NaN"}, {"longitude": 181}):

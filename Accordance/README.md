@@ -32,10 +32,16 @@ python main.py
 命令行选择 `10` 或打开 Web 的 `/features/ziwei`。向 `/api/divinations/ziwei` 提交以下 JSON 并指定 `Accept: application/json` 可获取分节报告和 `raw_result.ziwei`。同盘复排时先检查 `duplicate_check.confirmation_required`，用户确认后带 `force: true` 重新提交。
 
 ```json
-{"birth_date":"1990-01-01","birth_hour":12,"birth_minute":30,"gender":"男","longitude":116.4}
+{"birth_date":"1990-01-01","birth_hour":12,"birth_minute":30,"gender":"男","longitude":116.4,"as_of":"2023-01-22"}
 ```
 
 时间统一用东八区标准时间，东经可选。不采集位置，不把出生资料发给外部服务。Web 返回值含出生资料，请勿公开分享。详见[移植范围与历法约定](third_party/README.md)。
+
+运限查询日 `as_of` 可省略，默认东八区今天。可查公历出生日至 2100-12-31。换查询日仍是同一张本命盘，保留复排提醒。原有 `transforms` 与宫内 `transform` 均指生年四化。
+
+- `raw_result.ziwei.periods` 返回查询日的农历日期、闰月、归月和 `effective_date`。出生当天若排盘已跨日，生效日取排盘日。
+- `decade` 的名称在起限前为童限，进入首限后为大限，超出十二大限后该字段为 `null`。`annual` 和 `monthly` 分别为流年和流月。每一层的 `transforms` 都按禄、权、科、忌列出四颗星及实坐宫位。
+- `palace` 表示该层命宫对应的本命宫。流月只按月干看四化，`palace` 为 `null`。本例查询日恰逢农历新年，虚岁 35，进入 35–44 岁大限。贪狼在子女宫，本命化权、大限化禄、流年化忌。
 
 格局数据位于 `raw_result.ziwei.pattern_analysis`。命盘数据、解读和历史摘要各有用途，请勿把带出生资料的完整返回值写入历史。
 
@@ -92,6 +98,7 @@ config/                    基础数据与规则
 core/                    核心逻辑
   ziwei.py                    紫微斗数本命盘与真太阳时
   ziwei_patterns.py           按实坐星核验格局和缺项
+  ziwei_periods.py            童限、大限、流年、流月四化
   ziwei_report.py             命身宫、三方四正、格局与大限报告
   bazi.py                     四柱八字基础分析 + 大运流年 + 临界时辰对照
   qimen.py                    奇门运筹分析（方位/时机窗口/格局诊断/遁甲/主客矩阵/行动方案/执行闸门/综合裁决/置信度，简化九宫盘）

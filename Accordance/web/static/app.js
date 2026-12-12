@@ -35,6 +35,15 @@
     }
   }
 
+  function selectHuaLayer(choice) {
+    const board = choice.closest("[data-ziwei]");
+    choice.checked = true;
+    for (const tag of board.querySelectorAll("[data-hua-layer]")) {
+      tag.hidden = tag.dataset.huaLayer !== choice.dataset.layerChoice;
+    }
+    board.querySelector(".ziwei-highlight")?.classList.remove("ziwei-highlight");
+  }
+
   function showEvidence(origin) {
     const card = origin.closest(".result-card");
     const board = card.querySelector("[data-ziwei]");
@@ -42,6 +51,8 @@
     const back = board.querySelector("[data-pattern-back]");
     patternOrigins.set(board, origin);
     board.open = true;
+    // 格局证据始终依据本命四化，防止运限色标与证明条件不一致。
+    selectHuaLayer(board.querySelector('[data-layer-choice="0"]'));
     selectPalace(cell, origin.dataset.patternStar);
     back.hidden = false;
     back.textContent = "返回「" + origin.closest("[data-pattern-id]").dataset.patternName + "」";
@@ -324,7 +335,13 @@
   });
 
   document.addEventListener("input", invalidateFocusForEdit);
-  document.addEventListener("change", invalidateFocusForEdit);
+  document.addEventListener("change", function (event) {
+    if (event.target.matches("[data-layer-choice]")) {
+      selectHuaLayer(event.target);
+      return;
+    }
+    invalidateFocusForEdit(event);
+  });
 
   document.addEventListener("click", function (event) {
     const evidence = event.target.closest("[data-pattern-palace]");

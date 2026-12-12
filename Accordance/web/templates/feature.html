@@ -3,7 +3,7 @@
 <section class="panel">
   <h1>{{ feature.name }}</h1>
   {% if key == "ziwei" %}
-    <p class="muted">按出生资料排本命盘，先看简短结论，再展开十二宫、四化和大限。仅供传统文化研究。</p>
+    <p class="muted">按出生资料排本命盘，先看简短结论，再展开十二宫、格局与运限四化。仅供传统文化研究。</p>
   {% else %}
     <p class="muted">填写必要信息后起卦。若触发复问提醒，可在结果区确认是否继续。</p>
   {% endif %}
@@ -120,6 +120,10 @@
       <label>出生地东经（度，选填）
         <input name="longitude" type="number" min="0" max="180" step="any" placeholder="留空按钟表时间，填写后校正真太阳时">
       </label>
+      <label>运限查询日（公历，选填）
+        <input name="as_of" type="date" min="1901-01-01" max="2100-12-31" aria-describedby="period-help">
+      </label>
+      <p id="period-help" class="muted">留空按东八区今天。查询日只影响虚岁和运限，本命星位保持不变。</p>
     {% endif %}
 
     {% if key == "daily" %}

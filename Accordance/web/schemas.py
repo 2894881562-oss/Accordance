@@ -32,6 +32,7 @@ class DivinationRequest(BaseModel):
     birth_date: Optional[str] = Field("", max_length=10)
     birth_hour: Optional[int] = Field(None, ge=0, le=23)
     birth_minute: Optional[int] = Field(0, ge=0, le=59)
+    as_of: Optional[str] = Field(None, max_length=10)
     longitude: Optional[float] = Field(None, ge=0, le=180, allow_inf_nan=False)
     gender: Optional[str] = Field("", max_length=12)
 

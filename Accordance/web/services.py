@@ -719,7 +719,8 @@ def _run_multi_decision(payload, client_id):
 
 def _run_ziwei(payload, client_id):
     chart = analyze_ziwei_birth(
-        payload.birth_date, payload.birth_hour, payload.birth_minute, payload.gender, payload.longitude
+        payload.birth_date, payload.birth_hour, payload.birth_minute, payload.gender, payload.longitude,
+        as_of=payload.as_of,
     )
     key = ziwei_history_key(chart)
     duplicate = repeat_notice(_gate_duplicate(client_id, key, "紫微斗数", payload.force, match_mode="exact"))

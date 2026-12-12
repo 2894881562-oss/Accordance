@@ -1,8 +1,10 @@
 """紫微斗数 CLI。"""
 
+import datetime as dt
+
 from core.cli_input import ask_choice, present_conclusion
 from core.question_history import build_duplicate_decision, record_question
-from core.ziwei import analyze_ziwei_birth
+from core.ziwei import analyze_ziwei_birth, parse_reference_date
 from core.ziwei_report import build_ziwei_report, repeat_notice, ziwei_history_key
 from modules.birth_input import ask_birth_date, ask_int
 
@@ -27,8 +29,15 @@ def run_ziwei_analysis():
         except ValueError:
             pass
         print("请填写有效东经度数或直接回车。")
+    while True:
+        raw = input("运限查询日（公历 YYYY-MM-DD，回车按今天）：").strip()
+        try:
+            reference = parse_reference_date(raw, dt.date.fromisoformat(date))
+            break
+        except ValueError as exc:
+            print(exc)
     try:
-        chart = analyze_ziwei_birth(date, hour, minute, gender, longitude)
+        chart = analyze_ziwei_birth(date, hour, minute, gender, longitude, as_of=reference)
     except ValueError as exc:
         print(exc)
         return

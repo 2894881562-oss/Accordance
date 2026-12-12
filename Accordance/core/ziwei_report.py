@@ -122,7 +122,7 @@ def _transform_lines(transforms):
             review = HUA_REVIEW.get(kinds, "分别核对这些因素，哪些互相支持，哪些会争用同一份精力？")
             line += f"{'双三四'[len(group) - 2]}化同宫，{review}"
         lines.append(line)
-    return lines + ["四化随生年干固定，只记在实坐宫。同宫多化各有侧重，借星不把四化带到对宫。"]
+    return lines + ["本命四化随生年干固定，只记在实坐宫。同宫多化各有侧重，借星不把四化带到对宫。"]
 
 
 def _pattern_lines(analysis):
@@ -176,6 +176,47 @@ def _ming_lines(palaces, body):
     return lines
 
 
+def _period_lines(chart):
+    periods = chart["periods"]
+    leap = "闰" if periods["leap"] else ""
+    converted = f"{periods['lunar_year']}年{leap}{periods['lunar_month']}月{periods['lunar_day']}日"
+    note = ""
+    if chart["as_of"] != periods["effective_date"]:
+        note = f"（出生时已换日，按 {periods['effective_date']}）"
+    lines = [
+        f"查询日 {chart['as_of']}{note}，农历{converted}，虚岁 {chart['age']}。"
+        f"按{periods['month_used']}月推流月干。",
+    ]
+    layers = [("本命", chart["transforms"])]
+    for key in ("decade", "annual", "monthly"):
+        layer = periods[key]
+        if not layer:
+            lines.append("本盘十二大限已结束，仅列流年与流月。")
+            continue
+        name = layer["name"]
+        if key == "decade":
+            label = f"{name}在本命{layer['palace']}，宫干支{layer['ganzhi']}"
+        elif key == "annual":
+            label = f"流年{layer['ganzhi']}，年命宫在本命{layer['palace']}"
+        else:
+            label = f"流月{layer['ganzhi']}，按月干{layer['stem']}取四化"
+        text = "、".join(f"{t['star']}化{t['type']}在{t['palace']}" for t in layer["transforms"])
+        lines.append(f"{label}｜{text}。")
+        layers.append((name, layer["transforms"]))
+
+    by_star = {}
+    for name, transforms in layers:
+        for item in transforms:
+            star = item["star"], item["palace"]
+            by_star.setdefault(star, {}).setdefault(item["type"], []).append(name)
+    for (star, seat), groups in by_star.items():
+        if len(groups) > 1:
+            detail = "，".join(f"{'与'.join(names)}化{kind}" for kind, names in groups.items())
+            lines.append(f"同星对照｜{star}在{seat}，{detail}。")
+    lines.append("各层按不同时间范围查阅。星曜仍在本命实坐宫，四化分层保留，不相互抵消，也不改判本命格局。")
+    return lines
+
+
 def build_ziwei_report(chart):
     palaces = {p["name"]: p for p in chart["palaces"]}
     ming = palaces["命宫"]
@@ -210,12 +251,14 @@ def build_ziwei_report(chart):
     section("格局线索", _pattern_lines(chart["pattern_analysis"]))
     stage = ("尚未进入首个大限" if chart["age"] < ordered[0]["decade"][0] else "已超出十二大限范围")
     if active:
-        stage = f"当前大限在{active['name']}，可回顾{TOPICS[active['name']]}方面的实际变化"
+        stage = f"所查大限在{active['name']}，可回顾{TOPICS[active['name']]}方面的实际变化"
     section("大限与虚岁", [
         f"截至 {chart['as_of']} 虚岁 {chart['age']}，大限{chart['direction']}。{stage}。",
-        *[f"{'当前 · ' if p['current'] else ''}{p['decade'][0]}–{p['decade'][1]} 岁"
+        *[f"{'所查 · ' if p['current'] else ''}{p['decade'][0]}–{p['decade'][1]} 岁"
+          f"（农历 {chart['lunar_year'] + p['decade'][0] - 1}–{chart['lunar_year'] + p['decade'][1] - 1} 年）"
           f"｜{p['name']}（{p['stem']}{p['branch']}） · {TOPICS[p['name']]}" for p in ordered],
     ])
+    section("运限四化", _period_lines(chart))
     rows = []
     for name in PALACES:
         p = palaces[name]

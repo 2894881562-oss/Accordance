@@ -1,7 +1,18 @@
 {% set chart = result.raw_result.ziwei %}
 {% set palaces = chart.palaces %}
+{% set natal = {"name": "本命", "ganzhi": chart.year_ganzhi, "transforms": chart.transforms} %}
+{% set layers = [natal, chart.periods.decade, chart.periods.annual, chart.periods.monthly]|select|list %}
 <details class="detail ziwei" data-ziwei>
   <summary>十二宫盘 · 点选看三方四正</summary>
+  <p class="muted ziwei-layer-help">{{ chart.as_of }} · 虚岁 {{ chart.age }} · 切换四化查看落宫</p>
+  <div class="ziwei-layers" role="radiogroup" aria-label="选择四化层">
+    {% for layer in layers %}
+      <label>
+        <input type="radio" name="ziwei-layer" data-layer-choice="{{ loop.index0 }}" {% if loop.first %}checked{% endif %}>
+        <span>{{ layer.name }}<small>{{ layer.ganzhi }}</small></span>
+      </label>
+    {% endfor %}
+  </div>
   <div class="ziwei-board" role="group" aria-label="本命十二宫">
     {% for i in [5, 6, 7, 8, 4, 9, 3, 10, 2, 1, 0, 11] %}
       {% set p = palaces[i] %}
@@ -13,7 +24,12 @@
           {% for name in p.main %}<span>{{ name }}</span>{% else %}<span>空宫</span>{% endfor %}
         </span>
         <span class="ziwei-transforms">
-          {% for t in chart.transforms if t.palace == p.name %}<b title="{{ t.star }}化{{ t.type }}">{{ t.type }}</b>{% endfor %}
+          {% for layer in layers %}
+            {% set index = loop.index0 %}
+            {% for t in layer.transforms if t.palace == p.name %}
+              <b data-hua-layer="{{ index }}" title="{{ layer.name }} · {{ t.star }}化{{ t.type }}"{% if index %} hidden{% endif %}>{{ t.type }}</b>
+            {% endfor %}
+          {% endfor %}
         </span>
         <span class="ziwei-years{% if p.current %} current{% endif %}">{{ p.decade|join('–') }}</span>
       </button>
@@ -22,19 +38,25 @@
       <span>{{ chart.year_ganzhi }}年 · {{ chart.hour }}时</span>
       <strong>{{ chart.bureau }}</strong>
       <span>{{ chart.yin_yang }} · {{ chart.direction }}</span>
-      <span>虚岁 {{ chart.age }}</span>
+      {% for layer in layers %}
+        <b data-hua-layer="{{ loop.index0 }}" {% if not loop.first %}hidden{% endif %}>{{ layer.name }}四化</b>
+      {% endfor %}
     </div>
   </div>
   <div class="ziwei-key">
     <span>所选宫</span><span>三合</span><span>对宫</span>
-    {% if palaces|selectattr('current')|list %}<span>当前大限</span>{% endif %}
+    {% if palaces|selectattr('current')|list %}<span>所查大限</span>{% endif %}
   </div>
   <button type="button" data-pattern-back hidden>返回格局线索</button>
   <div aria-live="polite">
     {% for p in palaces %}
       {% set i = loop.index0 %}
       <section id="palace-{{ i }}" class="ziwei-info" data-info="{{ i }}" {% if p.name != '命宫' %}hidden{% endif %}>
-        <h3>{{ p.name }} · {{ p.stem }}{{ p.branch }}{% if p.is_body %} · 身宫{% endif %}</h3>
+        <h3>{{ p.name }} · {{ p.stem }}{{ p.branch }}{% if p.is_body %} · 身宫{% endif %}
+          {% for layer in layers %}
+            <small data-hua-layer="{{ loop.index0 }}" {% if not loop.first %}hidden{% endif %}>{{ layer.name }}四化</small>
+          {% endfor %}
+        </h3>
         <p>三合 {{ palaces[(i + 4) % 12].name }}、{{ palaces[(i + 8) % 12].name }}　对宫 {{ p.opposite }}</p>
         {% if p.borrowed %}<p>本宫无主星，借看{{ p.opposite }}的{{ p.borrowed|join('、') }}。</p>{% endif %}
         {% for kind in ["主星", "辅煞", "杂曜"] %}
@@ -44,7 +66,14 @@
               <strong>{{ kind }}</strong>
               <div>
                 {% for s in stars %}
-                  <span tabindex="-1" data-star="{{ s.name }}">{{ s.name }}<small>{{ s.brightness }}</small>{% if s.transform %}<b>化{{ s.transform }}</b>{% endif %}</span>
+                  <span tabindex="-1" data-star="{{ s.name }}">{{ s.name }}<small>{{ s.brightness }}</small>
+                    {%- for layer in layers -%}
+                      {% set index = loop.index0 %}
+                      {%- for t in layer.transforms if t.star == s.name -%}
+                        <b data-hua-layer="{{ index }}"{% if index %} hidden{% endif %}>化{{ t.type }}</b>
+                      {%- endfor -%}
+                    {%- endfor -%}
+                  </span>
                 {% endfor %}
               </div>
             </div>
