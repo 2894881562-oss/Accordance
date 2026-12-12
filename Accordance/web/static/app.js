@@ -16,6 +16,20 @@
     return obj;
   }
 
+  function selectPalace(button) {
+    const board = button.closest("[data-ziwei]");
+    const index = Number(button.dataset.palace);
+    for (const cell of board.querySelectorAll("[data-palace]")) {
+      const offset = (Number(cell.dataset.palace) - index + 12) % 12;
+      cell.setAttribute("aria-pressed", String(offset === 0));
+      cell.classList.toggle("trine", offset === 4 || offset === 8);
+      cell.classList.toggle("opposite", offset === 6);
+    }
+    for (const info of board.querySelectorAll("[data-info]")) {
+      info.hidden = Number(info.dataset.info) !== index;
+    }
+  }
+
   function formatSeconds(milliseconds) {
     return (milliseconds / 1000).toFixed(2) + " 秒";
   }
@@ -238,6 +252,8 @@
         return;
       }
       target.innerHTML = html;
+      const palace = target.querySelector('[data-palace][aria-pressed="true"]');
+      if (palace) selectPalace(palace);
       resetFocusAfterCompletedAnalysis(form, target);
       target.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (error) {
@@ -273,6 +289,11 @@
   document.addEventListener("change", invalidateFocusForEdit);
 
   document.addEventListener("click", function (event) {
+    const palace = event.target.closest("[data-palace]");
+    if (palace) {
+      selectPalace(palace);
+      return;
+    }
     const startButton = event.target.closest("[data-focus-start]");
     if (startButton) {
       const ritual = startButton.closest("[data-focus-ritual]");

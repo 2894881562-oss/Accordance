@@ -27,6 +27,10 @@
     <p>{{ result.plain_conclusion }}</p>
   </section>
 
+  {% if key == "ziwei" and result.raw_result.ziwei %}
+    {% include "partials/ziwei_chart.html" %}
+  {% endif %}
+
   {% if result.sections %}
     <p class="muted detail-count">详细分析共 {{ result.sections|length }} 节，默认收起，请按需展开。</p>
   {% endif %}

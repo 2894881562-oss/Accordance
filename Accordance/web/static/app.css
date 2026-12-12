@@ -358,3 +358,203 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* 十二宫以巳午未申为上边，寅丑子亥为下边。 */
+.ziwei-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 16px;
+}
+
+.ziwei, .result-slot {
+  scroll-margin-top: 60px;
+}
+
+.ziwei-board button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  padding: 7px 1px;
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.ziwei-board button:focus-visible {
+  outline-offset: -4px;
+}
+
+.ziwei-stem,
+.ziwei-years {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ziwei-stem b,
+.ziwei-stars b {
+  margin-left: 3px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.ziwei-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  justify-content: center;
+  align-content: center;
+  font-size: 13px;
+  min-height: 2.7em;
+}
+
+.ziwei-transforms {
+  display: flex;
+  gap: 2px;
+  color: var(--accent);
+  font-size: 12px;
+  min-height: 16px;
+}
+
+.ziwei-transforms b {
+  border: 1px solid currentColor;
+  padding: 0 2px;
+  border-radius: 3px;
+  line-height: 14px;
+}
+
+.ziwei-main span,
+.ziwei-stars span {
+  white-space: nowrap;
+}
+
+.ziwei-years {
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ziwei-board .trine {
+  background: #e1f1ed;
+  color: #155953;
+}
+
+.ziwei-board .opposite {
+  background: #f9ebd0;
+  color: #774412;
+}
+
+.ziwei-board [aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+
+.ziwei-board [aria-pressed="true"] :is(.ziwei-stem, b, .ziwei-years) {
+  color: white;
+}
+
+.ziwei-board .ziwei-years.current {
+  color: white;
+  background: var(--accent-2);
+  box-shadow: 0 0 0 1px white;
+}
+
+.ziwei-center {
+  grid-area: 2 / 2 / 4 / 4;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: var(--bg);
+  font-size: 14px;
+  color: var(--muted);
+  gap: 6px;
+}
+
+.ziwei-center strong {
+  color: var(--ink);
+  font: bold 23px/1.6 "Songti SC", SimSun, serif;
+  letter-spacing: .12em;
+}
+
+.ziwei-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  margin: 12px 0;
+  font-size: 12px;
+}
+
+.ziwei-key span::before {
+  display: inline-block;
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.ziwei-key span:nth-child(2)::before { background: #b0ddd2; }
+.ziwei-key span:nth-child(3)::before { background: #ecc684; }
+.ziwei-key span:nth-child(4)::before { background: var(--accent-2); }
+
+.ziwei-info {
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ziwei-info h3,
+.ziwei-info p {
+  margin: 0 0 5px;
+}
+
+.ziwei-stars {
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  margin-top: 6px;
+}
+
+.ziwei-stars strong {
+  flex-shrink: 0;
+}
+
+.ziwei-stars span {
+  display: inline-block;
+  margin-right: 6px;
+}
+
+.ziwei-stars small:not(:empty) {
+  margin-left: 3px;
+  color: var(--muted);
+}
+
+@media (min-width: 310px) {
+  .ziwei-board .ziwei-main {
+    min-height: 1.35em;
+  }
+}
+
+@media (min-width: 480px) {
+  .ziwei-main {
+    font-size: 15px;
+  }
+
+  .ziwei-board button {
+    padding-block: 12px;
+    font-size: 17px;
+  }
+}

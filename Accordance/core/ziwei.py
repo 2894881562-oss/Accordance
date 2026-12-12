@@ -15,6 +15,10 @@ from config.ziwei_data import (
 from core.qi_context import get_shichen_by_hour, get_year_ganzhi
 
 
+def _today():
+    return dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+
+
 def parse_ziwei_birth(birth_date, birth_hour, birth_minute, gender, longitude=None):
     """仅接受东八区标准时间。经度选填，留空时保留原钟表时间。"""
     if not re.fullmatch(r"[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}", str(birth_date)):
@@ -23,7 +27,7 @@ def parse_ziwei_birth(birth_date, birth_hour, birth_minute, gender, longitude=No
         date = dt.date(*map(int, birth_date.split("-")))
     except ValueError as exc:
         raise ValueError("公历出生日期不存在") from exc
-    if date.year < 1901 or date > dt.date.today():
+    if date.year < 1901 or date > _today():
         raise ValueError("出生日期须在 1901-01-01 至今天之间")
     if type(birth_hour) is not int or not 0 <= birth_hour <= 23:
         raise ValueError("出生小时须为 0 至 23 的整数")
@@ -128,7 +132,7 @@ def analyze_ziwei_birth(birth_date, birth_hour, birth_minute=0, gender="", longi
     ming, shen = (month + 1 - hour) % 12, (month + 1 + hour) % 12
     bureau = (3, 4, 2, 6, 5)[(_palace_stem(stem, ming) // 2 + ming % 6 // 2 + 1) % 5]
     direction = 1 if (stem % 2 == 0) == (gender == "男") else -1
-    today = as_of or dt.datetime.now(dt.timezone(dt.timedelta(hours=8))).date()
+    today = as_of or _today()
     age = max(1, _lunar(today)[0] - year + 1)
     positions = _star_positions(stem, branch, month, day, hour, ming, shen, bureau)
     transforms = dict(zip(TRANSFORMS[ganzhi[0]], "禄权科忌"))

@@ -74,6 +74,24 @@ class ZiweiIntegrationTests(unittest.TestCase):
                 )
                 self.assertEqual("确认重新排盘" in html, data is blocked)
                 self.assertEqual("十二宫星曜" in html, data is result)
+                self.assertEqual("data-ziwei" in html, data is result)
+
+    def test_chart_board_orders_palaces_and_keeps_each_transform(self):
+        chart = analyze_ziwei_birth("1990-1-1", 12, 30, "男")
+        html = templates.get_template("partials/ziwei_chart.html").render(
+            result={"raw_result": {"ziwei": chart}}
+        )
+        self.assertEqual(html.count("data-palace="), 12)
+        self.assertEqual(html.count("data-info="), 12)
+        self.assertEqual(html.count('aria-pressed="true"'), 1)
+        self.assertEqual(html.count('<b title="'), 4)
+        self.assertEqual(html.count('class="ziwei-years current"'), 1)
+        fields = html.split('data-palace="')[1:]
+        self.assertEqual([int(field.split('"')[0]) for field in fields],
+                         [5, 6, 7, 8, 4, 9, 3, 10, 2, 1, 0, 11])
+        tianzhai = fields[7].split("</button>")[0]
+        self.assertIn("武曲化禄", tianzhai)
+        self.assertIn("文曲化忌", tianzhai)
 
     def test_bad_inputs_do_not_write_history(self):
         with patch("web.services.record_question") as record, patch("web.services.check_duplicate") as check:

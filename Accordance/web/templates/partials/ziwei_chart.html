@@ -1,0 +1,55 @@
+{% set chart = result.raw_result.ziwei %}
+{% set palaces = chart.palaces %}
+<details class="detail ziwei" data-ziwei>
+  <summary>十二宫盘 · 点选看三方四正</summary>
+  <div class="ziwei-board" role="group" aria-label="本命十二宫">
+    {% for i in [5, 6, 7, 8, 4, 9, 3, 10, 2, 1, 0, 11] %}
+      {% set p = palaces[i] %}
+      <button type="button" data-palace="{{ i }}" aria-controls="palace-{{ i }}"
+              aria-pressed="{{ 'true' if p.name == '命宫' else 'false' }}">
+        <span class="ziwei-stem">{{ p.stem }}{{ p.branch }}{% if p.is_body %}<b>身</b>{% endif %}</span>
+        <strong>{{ p.name }}</strong>
+        <span class="ziwei-main">
+          {% for name in p.main %}<span>{{ name }}</span>{% else %}<span>空宫</span>{% endfor %}
+        </span>
+        <span class="ziwei-transforms">
+          {% for t in chart.transforms if t.palace == p.name %}<b title="{{ t.star }}化{{ t.type }}">{{ t.type }}</b>{% endfor %}
+        </span>
+        <span class="ziwei-years{% if p.current %} current{% endif %}">{{ p.decade|join('–') }}</span>
+      </button>
+    {% endfor %}
+    <div class="ziwei-center">
+      <span>{{ chart.year_ganzhi }}年 · {{ chart.hour }}时</span>
+      <strong>{{ chart.bureau }}</strong>
+      <span>{{ chart.yin_yang }} · {{ chart.direction }}</span>
+      <span>虚岁 {{ chart.age }}</span>
+    </div>
+  </div>
+  <div class="ziwei-key">
+    <span>所选宫</span><span>三合</span><span>对宫</span>
+    {% if palaces|selectattr('current')|list %}<span>当前大限</span>{% endif %}
+  </div>
+  <div aria-live="polite">
+    {% for p in palaces %}
+      {% set i = loop.index0 %}
+      <section id="palace-{{ i }}" class="ziwei-info" data-info="{{ i }}" {% if p.name != '命宫' %}hidden{% endif %}>
+        <h3>{{ p.name }} · {{ p.stem }}{{ p.branch }}{% if p.is_body %} · 身宫{% endif %}</h3>
+        <p>三合 {{ palaces[(i + 4) % 12].name }}、{{ palaces[(i + 8) % 12].name }}　对宫 {{ p.opposite }}</p>
+        {% if p.borrowed %}<p>本宫无主星，借看{{ p.opposite }}的{{ p.borrowed|join('、') }}。</p>{% endif %}
+        {% for kind in ["主星", "辅煞", "杂曜"] %}
+          {% set stars = p.stars|selectattr("kind", "equalto", kind)|list %}
+          {% if stars %}
+            <div class="ziwei-stars">
+              <strong>{{ kind }}</strong>
+              <div>
+                {% for s in stars %}
+                  <span>{{ s.name }}<small>{{ s.brightness }}</small>{% if s.transform %}<b>化{{ s.transform }}</b>{% endif %}</span>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </section>
+    {% endfor %}
+  </div>
+</details>
