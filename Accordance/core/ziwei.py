@@ -13,6 +13,7 @@ from config.ziwei_data import (
     SUPPORT_STARS, TIANFU_GROUP, TRANSFORMS, ZIWEI_GROUP,
 )
 from core.qi_context import get_shichen_by_hour, get_year_ganzhi
+from core.ziwei_patterns import analyze_patterns
 
 
 def _today():
@@ -168,6 +169,7 @@ def analyze_ziwei_birth(birth_date, birth_hour, birth_minute=0, gender="", longi
         "ming": DIZHI_ORDER[ming], "shen": DIZHI_ORDER[shen],
         "ming_zhu": MING_ZHU[ming], "shen_zhu": SHEN_ZHU[branch % 6],
         "bureau": BUREAUS[bureau], "ziwei": DIZHI_ORDER[positions["紫微"]],
+        "pattern_analysis": analyze_patterns(palaces),
         "palaces": palaces, "age": age, "as_of": today.isoformat(),
         "direction": "顺行" if direction == 1 else "逆行",
         "transforms": [
