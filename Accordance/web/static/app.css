@@ -558,3 +558,108 @@ button:disabled {
     font-size: 17px;
   }
 }
+
+/* 格局判据及与十二宫的双向定位 */
+.ziwei-patterns small {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ziwei-patterns > p {
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ziwei-pattern {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.ziwei-pattern > summary {
+  padding: 12px;
+  line-height: 1.55;
+  color: var(--accent-2);
+}
+
+.ziwei-pattern[open] > summary {
+  background: var(--bg);
+  border-radius: 8px 8px 0 0;
+}
+
+.ziwei-pattern[data-pattern-status="partial"] > summary {
+  color: var(--ink);
+}
+
+.ziwei-pattern .ziwei-caution {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.ziwei-proof {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  line-height: 1.7;
+  font-size: 15px;
+}
+
+.ziwei-proof p {
+  margin: 0;
+}
+
+.ziwei-proof strong {
+  color: var(--accent-2);
+  font-size: 14px;
+}
+
+.ziwei-evidence {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(104px, 100%), 1fr));
+  gap: 6px;
+}
+
+.ziwei-evidence button,
+[data-pattern-back] {
+  padding: 6px 4px;
+  min-height: 44px;
+  border: 1px solid #b9d8cf;
+  color: #155953;
+  background: #e8f4f0;
+  font-size: 14px;
+}
+
+.ziwei-evidence span {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ziwei-evidence button:is(:hover, :focus-visible),
+[data-pattern-back]:is(:hover, :focus-visible) {
+  border-color: var(--accent-2);
+}
+
+[data-pattern-back] {
+  margin-bottom: 10px;
+  width: 100%;
+}
+
+.ziwei-proof .ziwei-reflection {
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.ziwei {
+  scroll-margin-bottom: calc(56px + env(safe-area-inset-bottom));
+}
+
+.ziwei-highlight {
+  border-radius: 3px;
+  background: #f9ebd0;
+  outline: 2px solid var(--gold);
+}

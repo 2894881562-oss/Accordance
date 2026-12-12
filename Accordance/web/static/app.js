@@ -16,7 +16,9 @@
     return obj;
   }
 
-  function selectPalace(button) {
+  const patternOrigins = new WeakMap();
+
+  function selectPalace(button, starName) {
     const board = button.closest("[data-ziwei]");
     const index = Number(button.dataset.palace);
     for (const cell of board.querySelectorAll("[data-palace]")) {
@@ -28,6 +30,42 @@
     for (const info of board.querySelectorAll("[data-info]")) {
       info.hidden = Number(info.dataset.info) !== index;
     }
+    for (const star of board.querySelectorAll("[data-star]")) {
+      star.classList.toggle("ziwei-highlight", star.dataset.star === starName);
+    }
+  }
+
+  function showEvidence(origin) {
+    const card = origin.closest(".result-card");
+    const board = card.querySelector("[data-ziwei]");
+    const cell = board.querySelector('[data-palace="' + origin.dataset.patternPalace + '"]');
+    const back = board.querySelector("[data-pattern-back]");
+    patternOrigins.set(board, origin);
+    board.open = true;
+    selectPalace(cell, origin.dataset.patternStar);
+    back.hidden = false;
+    back.textContent = "返回「" + origin.closest("[data-pattern-id]").dataset.patternName + "」";
+    const star = board.querySelector(".ziwei-highlight");
+    star.focus({ preventScroll: true });
+    // 优先让整盘可见。小屏和横屏时保留选中星与返回入口。
+    const info = star.closest("[data-info]");
+    if (info.offsetHeight + back.offsetHeight + 140 <= window.innerHeight) {
+      board.scrollIntoView({ block: "end" });
+    } else {
+      star.scrollIntoView({ block: "center" });
+    }
+  }
+
+  function returnToPattern(back) {
+    const board = back.closest("[data-ziwei]");
+    const origin = patternOrigins.get(board);
+    if (!origin) return;
+    origin.closest("[data-ziwei-patterns]").open = true;
+    origin.closest("[data-pattern-id]").open = true;
+    origin.focus({ preventScroll: true });
+    back.hidden = true;
+    origin.scrollIntoView({ block: "center" });
+    patternOrigins.delete(board);
   }
 
   function formatSeconds(milliseconds) {
@@ -289,6 +327,16 @@
   document.addEventListener("change", invalidateFocusForEdit);
 
   document.addEventListener("click", function (event) {
+    const evidence = event.target.closest("[data-pattern-palace]");
+    if (evidence) {
+      showEvidence(evidence);
+      return;
+    }
+    const back = event.target.closest("[data-pattern-back]");
+    if (back) {
+      returnToPattern(back);
+      return;
+    }
     const palace = event.target.closest("[data-palace]");
     if (palace) {
       selectPalace(palace);

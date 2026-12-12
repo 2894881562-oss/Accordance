@@ -1,0 +1,40 @@
+{% set chart = result.raw_result.ziwei %}
+{% set analysis = chart.pattern_analysis %}
+{% set palace_names = chart.palaces|map(attribute="name")|list %}
+<details class="detail ziwei-patterns" data-ziwei-patterns>
+  <summary>格局线索 <small>符合 {{ analysis.matches|length }} 项{% if analysis.partials %} · 未齐 {{ analysis.partials|length }} 项{% endif %}</small></summary>
+  {% if not analysis.matches %}
+    <p>当前收录的规则未见完整组合。仍可逐宫核对主星和四化。</p>
+  {% endif %}
+  {% if analysis.matches or analysis.partials %}
+    <p class="muted">展开看判据，点星曜回到宫盘核对。只计实坐星，同一组合的不同读法可能合并显示。</p>
+  {% endif %}
+  {% for item in analysis.matches + analysis.partials %}
+    <details class="ziwei-pattern" data-pattern-id="{{ item.id }}" data-pattern-name="{{ item.name }}" data-pattern-status="{{ 'partial' if item.missing else 'match' }}">
+      <summary>
+        {{ item.name }}
+        {% if item.missing %}<span class="ziwei-caution">条件未齐</span>{% endif %}
+        {% if item.disputed %}<span class="ziwei-caution">读法有分歧</span>{% endif %}
+        <small>{{ item.scope }}</small>
+      </summary>
+      <div class="ziwei-proof">
+        <p><strong>{{ item.source }}</strong> {{ item.condition }}</p>
+        {% if item.aliases %}<p>又称{{ item.aliases|join("、") }}。</p>{% endif %}
+        {% if item.related %}<p>同时符合{{ item.related|join("、") }}，合并解读。</p>{% endif %}
+        <div class="ziwei-evidence" role="group" aria-label="{{ item.name }}实坐星位">
+          {% for e in item.evidence %}
+            {% set i = palace_names.index(e.palace) %}
+            <button type="button" data-pattern-palace="{{ i }}" data-pattern-star="{{ e.star }}" aria-controls="palace-{{ i }}">
+              {{ e.star }}{% if e.transform %}化{{ e.transform }}{% endif %}
+              <span>{{ e.palace }}（{{ e.branch }}{% if e.brightness %}·{{ e.brightness }}{% endif %}）</span>
+            </button>
+          {% endfor %}
+        </div>
+        {% for reason in item.missing %}<p><strong class="ziwei-caution">未满足</strong> {{ reason }}</p>{% endfor %}
+        {% for line in item.support %}<p><strong>合参</strong> {{ line }}</p>{% endfor %}
+        {% for line in item.limits %}<p><strong>留意</strong> {{ line }}</p>{% endfor %}
+        {% if item.reflection %}<p class="ziwei-reflection">{{ item.reflection }}</p>{% endif %}
+      </div>
+    </details>
+  {% endfor %}
+</details>

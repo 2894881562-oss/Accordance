@@ -29,6 +29,7 @@
     <span>所选宫</span><span>三合</span><span>对宫</span>
     {% if palaces|selectattr('current')|list %}<span>当前大限</span>{% endif %}
   </div>
+  <button type="button" data-pattern-back hidden>返回格局线索</button>
   <div aria-live="polite">
     {% for p in palaces %}
       {% set i = loop.index0 %}
@@ -43,7 +44,7 @@
               <strong>{{ kind }}</strong>
               <div>
                 {% for s in stars %}
-                  <span>{{ s.name }}<small>{{ s.brightness }}</small>{% if s.transform %}<b>化{{ s.transform }}</b>{% endif %}</span>
+                  <span tabindex="-1" data-star="{{ s.name }}">{{ s.name }}<small>{{ s.brightness }}</small>{% if s.transform %}<b>化{{ s.transform }}</b>{% endif %}</span>
                 {% endfor %}
               </div>
             </div>

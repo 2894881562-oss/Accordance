@@ -75,6 +75,46 @@ class ZiweiIntegrationTests(unittest.TestCase):
                 self.assertEqual("确认重新排盘" in html, data is blocked)
                 self.assertEqual("十二宫星曜" in html, data is result)
                 self.assertEqual("data-ziwei" in html, data is result)
+                self.assertEqual("data-pattern-palace" in html, data is result)
+
+    def test_pattern_details_match_real_seats_and_separate_incomplete_readings(self):
+        template = templates.get_template("partials/result.html")
+
+        def render(date, hour):
+            payload = self.payload.model_copy(update={"birth_date": date, "birth_hour": hour})
+            with patch("web.services.check_duplicate", return_value={"is_duplicate": False}), patch(
+                "web.services.record_question", return_value=True
+            ):
+                data = run_divination("ziwei", payload, "client")
+            DivinationResponse.model_validate(data)
+            return data["raw_result"]["ziwei"], template.render(
+                key="ziwei", feature=FEATURES["ziwei"], result=data
+            )
+
+        chart, html = render("1990-1-1", 12)
+        self.assertIn("符合 4 项 · 未齐 1 项", html)
+        self.assertIn("天同实坐福德", html)
+        self.assertNotIn("实盘见", html)  # 已分组展示，避免在页面重复输出 CLI 文本。
+        for kind, rows in chart["pattern_analysis"].items():
+            for item in rows:
+                detail = html.split(f'data-pattern-id="{item["id"]}"')[1].split("</details>")[0]
+                self.assertIn(item["condition"], detail)
+                self.assertEqual("条件未齐" in detail, kind == "partials")
+                self.assertEqual("ziwei-reflection" in detail, kind == "matches")
+                for e in item["evidence"]:
+                    i = next(i for i, p in enumerate(chart["palaces"]) if p["name"] == e["palace"])
+                    self.assertIn(f'data-pattern-palace="{i}" data-pattern-star="{e["star"]}"', detail)
+                    palace = html.split(f'data-info="{i}"')[1].split("</section>")[0]
+                    self.assertIn(f'data-star="{e["star"]}"', palace)
+        _, partial = render("1960-10-5", 6)
+        self.assertIn("当前收录的规则未见完整组合", partial)
+        self.assertIn("府相朝垣", partial)
+        self.assertNotIn("ziwei-reflection", partial)
+        _, disputed = render("1960-10-5", 0)
+        self.assertIn("读法有分歧", disputed.split('data-pattern-id="G12"')[1].split("</summary>")[0])
+        _, merged = render("1980-11-12", 20)
+        self.assertIn("同时符合辅弼拱主、辅弼同会", merged)
+        self.assertNotIn('data-pattern-id="G05"', merged)
 
     def test_chart_board_orders_palaces_and_keeps_each_transform(self):
         chart = analyze_ziwei_birth("1990-1-1", 12, 30, "男")

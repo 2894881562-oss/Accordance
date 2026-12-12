@@ -35,7 +35,9 @@
     <p class="muted detail-count">详细分析共 {{ result.sections|length }} 节，默认收起，请按需展开。</p>
   {% endif %}
   {% for section in result.sections %}
-    {% if section["items"] %}
+    {% if key == "ziwei" and section.title == "格局线索" and result.raw_result.ziwei.pattern_analysis %}
+      {% include "partials/ziwei_patterns.html" %}
+    {% elif section["items"] %}
       <details class="detail">
         <summary>{{ section.title }}</summary>
         <ul>
