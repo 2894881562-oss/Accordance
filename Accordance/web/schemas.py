@@ -32,7 +32,20 @@ class DivinationRequest(BaseModel):
     birth_date: Optional[str] = Field("", max_length=10)
     birth_hour: Optional[int] = Field(None, ge=0, le=23)
     birth_minute: Optional[int] = Field(0, ge=0, le=59)
+    longitude: Optional[float] = Field(None, ge=0, le=180, allow_inf_nan=False)
     gender: Optional[str] = Field("", max_length=12)
+
+    @field_validator("longitude", mode="before")
+    @classmethod
+    def optional_longitude(cls, value):
+        return None if value == "" else value
+
+    @field_validator("birth_hour", "birth_minute", "longitude", mode="before")
+    @classmethod
+    def reject_boolean_birth_values(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("出生时间和经度不能使用布尔值")
+        return value
 
 
 class MethodSelectorRequest(BaseModel):

@@ -5,6 +5,8 @@ import datetime
 
 from config.name_strokes import analyze_text_strokes
 from core.bazi import analyze_bazi_birth
+from core.ziwei import analyze_ziwei_birth
+from core.ziwei_report import build_ziwei_report, repeat_notice, ziwei_history_key
 from core.divination import (
     daily_guidance_gua,
     dynamic_three_yao_quick_divination,
@@ -60,6 +62,7 @@ FEATURES = {
     "multi_decision": {"name": "多选最优", "label": "多选最优决策", "method_key": "multi_decision"},
     "bazi": {"name": "四柱八字", "label": "四柱八字基础分析", "method_key": "bazi"},
     "qimen": {"name": "奇门运筹", "label": "奇门运筹分析", "method_key": "qimen"},
+    "ziwei": {"name": "紫微斗数", "label": "紫微斗数本命盘", "method_key": "ziwei"},
 }
 
 FOCUS_REQUIRED_FEATURES = frozenset({
@@ -369,6 +372,8 @@ def run_divination(feature_key, payload, client_id):
         return _run_multi_decision(payload, client_id)
     if feature_key == "bazi":
         return _run_bazi(payload, client_id)
+    if feature_key == "ziwei":
+        return _run_ziwei(payload, client_id)
     if feature_key == "qimen":
         return _run_qimen(payload, client_id)
     raise ValueError("未知功能入口")
@@ -709,6 +714,25 @@ def _run_multi_decision(payload, client_id):
         "raw_result": {"ranked": scored, "options": options},
         "duplicate_check": duplicate,
         "history_recorded": recorded,
+    }
+
+
+def _run_ziwei(payload, client_id):
+    chart = analyze_ziwei_birth(
+        payload.birth_date, payload.birth_hour, payload.birth_minute, payload.gender, payload.longitude
+    )
+    key = ziwei_history_key(chart)
+    duplicate = repeat_notice(_gate_duplicate(client_id, key, "紫微斗数", payload.force, match_mode="exact"))
+    if duplicate["confirmation_required"]:
+        return {
+            "summary": "近期已排过同一张本命盘",
+            "plain_conclusion": "本命星曜不会随复排次数改变。确认后可重新查看完整命盘。",
+            "sections": [], "raw_result": {}, "duplicate_check": duplicate, "history_recorded": False,
+        }
+    report = build_ziwei_report(chart)
+    return {
+        **report, "raw_result": {"ziwei": chart}, "duplicate_check": duplicate,
+        "history_recorded": _record_if_needed(client_id, key, "紫微斗数", report["summary"]),
     }
 
 

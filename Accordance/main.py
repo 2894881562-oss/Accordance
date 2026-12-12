@@ -19,6 +19,7 @@ from modules.multi_decision import run_multi_decision
 from modules.method_selector import run_method_selector
 from modules.bazi import run_bazi_analysis
 from modules.qimen import run_qimen_analysis
+from modules.ziwei import run_ziwei_analysis
 from core.question_history import clear_history, show_history
 
 
@@ -29,7 +30,7 @@ def print_separator():
 def print_title():
     """打印系统标题"""
     print_separator()
-    print(" " * 10 + "《周易》六爻纳甲 · 梅花易数 · 四柱八字 · 奇门运筹")
+    print(" " * 10 + "《周易》六爻纳甲 · 梅花易数 · 四柱八字 · 奇门运筹 · 紫微斗数")
     print(" " * 18 + "—— 易为君子谋，卦为镜鉴，人为本 ——")
     print_separator()
     print("  核心准则：无意则为天意，天意勿去刻意")
@@ -50,9 +51,10 @@ def main_menu():
     print("7. 多选最优决策（多案评分 + 最优详解）")
     print("8. 四柱八字基础分析（十神/强弱/阶段/格局倾向）")
     print("9. 奇门运筹分析（方位/时机/格局/裁决/置信度）")
-    print("10. 清除历史询问记录（谨慎操作）")
-    print("11. 查看近期起卦记录")
-    print("12. 起卦法选择器（按问题推荐入口）")
+    print("10. 紫微斗数本命盘（命身宫/星曜/四化/三方四正/大限）")
+    print("11. 清除历史询问记录（谨慎操作）")
+    print("12. 查看近期起卦记录")
+    print("13. 起卦法选择器（按问题推荐入口）")
     print("0. 退出系统")
 
     print_separator()
@@ -101,12 +103,15 @@ def main():
             run_qimen_analysis()
 
         elif choice == "10":
-            clear_history()
+            run_ziwei_analysis()
 
         elif choice == "11":
-            show_history()
+            clear_history()
 
         elif choice == "12":
+            show_history()
+
+        elif choice == "13":
             run_method_selector()
 
         else:

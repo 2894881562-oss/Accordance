@@ -42,6 +42,8 @@ from core.qi_context import (
     get_yueling_by_solar,
 )
 from core.qimen import analyze_qimen
+from config.ziwei_data import BRIGHTNESS, MAIN_STARS, PALACES, SUPPORT_STARS, TRANSFORMS
+from core.ziwei_report import REFLECTIONS, TOPICS
 from core.zhuanggua import (
     SHI_YING_BY_PALACE_INDEX,
     get_changsheng_for_line,
@@ -95,7 +97,7 @@ REQUIRED_WEB_REQUEST_WIRING = {
         "Web 请求校验",
         (
             "except ValidationError as exc:",
-            "raise HTTPException(status_code=422, detail=exc.errors()) from exc",
+            "raise HTTPException(status_code=422, detail=exc.errors(include_context=False, include_input=False)) from exc",
             "RATE_LIMIT_PER_CLIENT = 60",
             "RATE_LIMIT_PER_IP = 120",
             "MAX_RATE_BUCKETS = 4096",
@@ -194,6 +196,7 @@ REQUIRED_CLI_INPUT_WIRING = {
     "modules/item_search.py": ("寻物专项占", ("ask_text", "ask_choice", "present_conclusion", '("1", "2")')),
     "modules/decision_helper.py": ("二选一决策", ("ask_text", "present_conclusion", "casefold()")),
     "modules/multi_decision.py": ("多选最优决策", ("ask_text", "present_conclusion", "option_keys", "casefold()")),
+    "modules/ziwei.py": ("紫微斗数", ("ask_choice", "present_conclusion", '("男", "女")')),
     "modules/bazi.py": ("四柱八字", ("ask_choice", "present_conclusion", '("男", "女")')),
     "modules/qimen.py": ("奇门运筹", ("ask_text", "ask_choice", "present_conclusion", 'default="综合"')),
     "modules/method_selector.py": ("起卦法选择器", ("ask_text", '"所问之事", 200')),
@@ -206,6 +209,7 @@ CLI_DETAIL_MARKERS = {
     "modules/item_search.py": 'print(f"  【寻回概率】',
     "modules/decision_helper.py": '_print_option("选项A"',
     "modules/multi_decision.py": "\n    _print_scoreboard(scored)",
+    "modules/ziwei.py": 'for section in report["sections"]',
     "modules/bazi.py": "format_bazi_report(result",
     "modules/qimen.py": "format_qimen_report(result",
 }
@@ -232,6 +236,7 @@ REQUIRED_DEPLOYMENT_WIRING = {
 DETERMINISTIC_NO_FOCUS = {
     "modules/daily_fortune.py": "当日气运",
     "modules/name_divination.py": "姓名起卦",
+    "modules/ziwei.py": "紫微斗数",
     "modules/bazi.py": "四柱八字",
     "modules/method_selector.py": "起卦法选择器",
 }
@@ -261,6 +266,7 @@ REQUIRED_HISTORY_WIRING = {
     "modules/item_search.py": ("寻物专项占", ("handle_duplicate_check", "record_question", "_item_history_question", "allow_rephrase=False", 'match_mode="prefix"')),
     "modules/decision_helper.py": ("二选一决策", ("handle_duplicate_check", "record_question", "_decision_history_question", "allow_rephrase=False", 'match_mode="prefix"')),
     "modules/multi_decision.py": ("多选最优决策", ("handle_duplicate_check", "record_question", "allow_rephrase=False", 'match_mode="prefix"')),
+    "modules/ziwei.py": ("紫微斗数", ("build_duplicate_decision", "record_question", "ziwei_history_key", 'match_mode="exact"')),
     "modules/bazi.py": ("四柱八字", ("handle_duplicate_check", "record_question", "allow_rephrase=False", 'match_mode="exact"')),
     "modules/qimen.py": ("奇门运筹", ("handle_duplicate_check", "record_question", "allow_rephrase=False", 'match_mode="prefix"')),
 }
@@ -275,6 +281,8 @@ REQUIRED_WEB_HISTORY_WIRING = {
             "_name_history_prefix",
             "_name_history_question",
             'match_mode="prefix"',
+            "ziwei_history_key",
+            "_run_ziwei",
             "_bazi_history_question",
             "_bazi_history_summary",
             'match_mode="exact"',
@@ -958,6 +966,7 @@ def audit_method_selector_profiles():
         ("周一、周二、周三、周五", "multi_decision"),
         ("这个公司名适合吗，按笔画看", "name"),
         ("我想看八字四柱和十神", "bazi"),
+        ("用出生日期看紫微斗数命宫和四化", "ziwei"),
         ("明天谈判从哪个方位切入更有利", "qimen"),
         ("这个合同长期合作风险如何", "full"),
         ("现在要不要马上联系他", "quick"),
@@ -989,6 +998,25 @@ def audit_method_selector_profiles():
                 f"question={question} candidate={candidate}",
             ))
 
+    return issues
+
+
+def audit_ziwei_rules():
+    """检查十二宫、主星、四化和全书亮度表能否相互对应。"""
+    issues = []
+    if len(PALACES) != 12 or set(PALACES) != set(TOPICS):
+        issues.append(_issue("error", "紫微斗数", "十二宫与解读主题不一致"))
+    if len(MAIN_STARS) != 14 or MAIN_STARS != set(REFLECTIONS):
+        issues.append(_issue("error", "紫微斗数", "十四主星与解读缺失或不一致"))
+    if set(TRANSFORMS) != set(TIANGAN_WUXING):
+        issues.append(_issue("error", "紫微斗数", "生年四化缺少天干"))
+    for stem, stars in TRANSFORMS.items():
+        if len(stars) != 4 or len(set(stars)) != 4 or not set(stars) <= MAIN_STARS | SUPPORT_STARS:
+            issues.append(_issue("error", "紫微斗数", "生年四化星表异常", stem))
+    for name in set(BRIGHTNESS) | MAIN_STARS | SUPPORT_STARS:
+        row = BRIGHTNESS.get(name, "")
+        if len(row) != 12 or set(row) - set("庙旺得利平不陷-"):
+            issues.append(_issue("error", "紫微斗数", "星曜亮度表异常", name))
     return issues
 
 
@@ -1324,6 +1352,7 @@ def run_rule_audit():
         ("起卦法选择器", audit_method_selector_profiles),
         ("气机历法", audit_qi_context_rules),
         ("八字规则", audit_bazi_rules),
+        ("紫微斗数", audit_ziwei_rules),
         ("奇门规则", audit_qimen_rules),
     ]
     issues = []
@@ -1350,7 +1379,7 @@ def format_rule_audit_report(audit_result=None):
         f"错误：{result['error_count']}；警告：{result['warning_count']}",
     ]
     if not result["issues"]:
-        lines.append("凝神入口、Web 请求、CLI 输入、部署入口、历史记录、姓名笔画、气机历法、纳甲、世应、八宫、六十四卦象义校准、八字规则、奇门规则、多选最优和起卦法选择器配置均已通过一致性校验。")
+        lines.append("凝神入口、Web 请求、CLI 输入、部署入口、历史记录、姓名笔画、气机历法、纳甲、世应、八宫、六十四卦象义校准、八字规则、紫微斗数、奇门规则、多选最优和起卦法选择器配置均已通过一致性校验。")
         return "\n".join(lines)
 
     for issue in result["issues"]:

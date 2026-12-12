@@ -5,6 +5,7 @@
 ## 运行
 
 ```bash
+python -m pip install -r ../requirements.txt
 python main.py
 ```
 
@@ -25,6 +26,16 @@ python main.py
 $env:ACCORDANCE_HISTORY_DISABLED = "1"
 python main.py
 ```
+
+## 紫微斗数
+
+命令行选择 `10` 或打开 Web 的 `/features/ziwei`。向 `/api/divinations/ziwei` 提交以下 JSON 并指定 `Accept: application/json` 可获取分节报告和 `raw_result.ziwei`。同盘复排时先检查 `duplicate_check.confirmation_required`，用户确认后带 `force: true` 重新提交。
+
+```json
+{"birth_date":"1990-01-01","birth_hour":12,"birth_minute":30,"gender":"男","longitude":116.4}
+```
+
+时间统一用东八区标准时间，东经可选。不采集位置，不把出生资料发给外部服务。Web 返回值含出生资料，请勿公开分享。详见[移植范围与历法约定](third_party/README.md)。
 
 ## 移动端 Web
 
@@ -57,6 +68,7 @@ uvicorn web.app:app --host 0.0.0.0 --port 8000
 ```text
 config/                    基础数据与规则
   bagua_data.py              八卦、八宫、体用生克象义
+  ziwei_data.py             紫微星曜、四化、亮度与宫名
   bazi_data.py               八字十神、藏干、阶段与格局基础数据
   qimen_data.py              奇门九宫、八门、九星、八神、三奇六仪、六甲遁仪与场景规则
   hexagram_data.py            六十四卦全录（卦辞+爻辞+互错综映射）
@@ -70,6 +82,8 @@ config/                    基础数据与规则
   traditional_sources.py      传统依据链、问类现实校验与实占边界
 
 core/                    核心逻辑
+  ziwei.py                    紫微斗数本命盘与真太阳时
+  ziwei_report.py             命身宫、三方四正、格局与大限报告
   bazi.py                     四柱八字基础分析 + 大运流年 + 临界时辰对照
   qimen.py                    奇门运筹分析（方位/时机窗口/格局诊断/遁甲/主客矩阵/行动方案/执行闸门/综合裁决/置信度，简化九宫盘）
   divination.py               多种起卦法（时间/动态/姓名/三爻/日卦）
@@ -82,6 +96,7 @@ core/                    核心逻辑
   question_precheck.py        起卦前问事校准（问类/用神/方法边界）
 
 modules/                 功能模块
+  ziwei.py                    紫微斗数 CLI（主菜单 10）
   bazi.py                     八字基础分析 CLI
   qimen.py                    奇门运筹 CLI
   full_divination.py          六爻详占

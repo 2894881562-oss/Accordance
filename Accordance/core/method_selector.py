@@ -47,6 +47,14 @@ METHOD_PROFILES = {
             "十神", "正印", "偏印", "食神", "伤官", "正官", "七杀", "正财", "偏财", "比肩", "劫财",
         ],
     },
+    "ziwei": {
+        "menu": "10",
+        "name": "紫微斗数",
+        "fit": "已知出生日期和时辰，想查看命身宫、星曜、四化与大限。",
+        "basis": "以农历月和时辰定命身宫，依五行局与农历日安紫微，合看十二宫。",
+        "keywords": ["紫微", "紫薇斗数", "斗数", "命宫", "身宫", "命身宫", "三方四正", "生年四化",
+                     "四化", "官禄宫", "财帛宫", "迁移宫", "夫妻宫", "福德宫", "十二宫", "大限排盘"],
+    },
     "qimen": {
         "menu": "9",
         "name": "奇门运筹",
@@ -97,6 +105,7 @@ NEGATIVE_HINTS = {
     "quick": "若牵涉合同、健康、法律、长期结果，三爻信息量不足。",
     "name": "若问题不是名号本身，姓名起卦容易偏离事体。",
     "bazi": "若没有可靠出生日期与时辰，八字分析只能做粗略参考；具体决策仍需回到现实信息。",
+    "ziwei": "出生时辰不确定时请先查证，不据命盘推断疾病、寿命或具体事件。",
     "qimen": "若要看完整前因后果或长期结果，仍宜用六爻详占；奇门只按当前时空给运筹参考，不实现风后奇门式改局。",
     "daily": "若已有明确问题，应改用对应起卦法。",
     "item": "若物品可能已离身或范围很大，寻物专项只能先给搜索启示，宜转六爻详占。",
@@ -182,6 +191,7 @@ def _build_route_context(text):
     multi_decision_hit = _looks_like_multi_options(text)
     decision_hit = _looks_like_two_options(text) and not multi_decision_hit
     name_hit = _has_any(normalized, NAME_TERMS)
+    ziwei_hit = _has_any(normalized, METHOD_PROFILES["ziwei"]["keywords"])
     bazi_hit = _has_any(normalized, BAZI_TERMS)
     qimen_hit = _has_any(normalized, QIMEN_TERMS)
     daily_hit = _has_any(normalized, DAILY_TERMS)
@@ -214,7 +224,10 @@ def _build_route_context(text):
         boosts["full"] -= 1
         labels["name"].append("名号笔画强场景")
 
-    if bazi_hit:
+    if ziwei_hit:
+        boosts["ziwei"] += 16
+        labels["ziwei"].append("紫微宫位与星曜")
+    if bazi_hit and not ziwei_hit:
         boosts["bazi"] += 14
         boosts["name"] -= 3
         boosts["daily"] -= 3
@@ -229,7 +242,7 @@ def _build_route_context(text):
             boosts["full"] += 3
             labels["full"].append("奇门事项仍需六爻看前因后果")
 
-    if daily_hit and not (item_hit or decision_hit or multi_decision_hit or name_hit or bazi_hit or qimen_hit or high_stakes_hit):
+    if daily_hit and not (item_hit or decision_hit or multi_decision_hit or name_hit or bazi_hit or ziwei_hit or qimen_hit or high_stakes_hit):
         boosts["daily"] += 10
         labels["daily"].append("当日整体基调")
     elif daily_hit:
@@ -244,7 +257,7 @@ def _build_route_context(text):
         boosts["full"] += 7
         labels["full"].append("复杂事项")
 
-    if quick_hit and not high_stakes_hit and not complex_hit and not item_hit and not decision_hit and not multi_decision_hit and not name_hit and not bazi_hit and not qimen_hit:
+    if quick_hit and not high_stakes_hit and not complex_hit and not item_hit and not decision_hit and not multi_decision_hit and not name_hit and not bazi_hit and not ziwei_hit and not qimen_hit:
         boosts["quick"] += 6
         labels["quick"].append("短急单点")
 

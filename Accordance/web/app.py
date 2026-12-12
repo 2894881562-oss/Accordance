@@ -287,7 +287,7 @@ async def api_divination(request: Request, key: str):
         payload = DivinationRequest.model_validate(data)
         result = run_divination(key, payload, client_id)
     except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        raise HTTPException(status_code=422, detail=exc.errors(include_context=False, include_input=False)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -353,7 +353,7 @@ async def api_method_selector(request: Request):
     try:
         payload = MethodSelectorRequest.model_validate(data)
     except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        raise HTTPException(status_code=422, detail=exc.errors(include_context=False, include_input=False)) from exc
     result = recommend_methods(payload.question)
     if _wants_json(request):
         response = JSONResponse(jsonable_encoder(result))

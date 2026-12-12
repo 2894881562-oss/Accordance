@@ -44,6 +44,7 @@ class WebServiceTests(unittest.TestCase):
                 birth_minute=30,
                 gender="男",
             ),
+            "ziwei": DivinationRequest(birth_date="1990-01-01", birth_hour=12, gender="男"),
             "qimen": DivinationRequest(
                 question="negotiation",
                 direction="东南",
