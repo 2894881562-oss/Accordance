@@ -9,6 +9,7 @@ from config.bazi_data import GAN_ORDER
 from config.wuxing_rules import DIZHI_ORDER
 from config.ziwei_data import MAIN_STARS, PALACES
 from core.ziwei import analyze_ziwei_birth
+from core.ziwei_report import build_ziwei_report, ziwei_history_key
 
 
 def _snapshot(chart):
@@ -77,6 +78,45 @@ class ZiweiTests(unittest.TestCase):
         ]:
             c = analyze_ziwei_birth("2000-01-31", hour, minute, "女", longitude)
             self.assertEqual((c["chart_date"], c["hour"]), (date, branch))
+
+    def test_same_plate_interval_and_neighbors(self):
+        def chart_at(stamp, longitude):
+            date = dt.datetime.fromisoformat(stamp)
+            return analyze_ziwei_birth(date.date().isoformat(), date.hour, date.minute, "男", longitude)
+
+        for timestamp, longitude in [
+            ("2000-01-31 23:30", 100), ("2024-02-09 23:00", None), ("2024-02-10 00:59", None),
+            ("2023-04-05 23:59", 135), ("1999-12-31 23:59", 120), ("2000-01-01 00:00", 0),
+            ("2024-02-29 22:55", 180), ("2000-01-31 02:02", 116.4),
+        ]:
+            with self.subTest(timestamp=timestamp, longitude=longitude):
+                chart = chart_at(timestamp, longitude)
+                check = chart["time_review"]
+                self.assertLessEqual(check["start"], timestamp)
+                self.assertLessEqual(timestamp, check["end"])
+                for key in ("start", "end"):
+                    edge = chart_at(check[key], longitude)
+                    self.assertEqual(ziwei_history_key(chart), ziwei_history_key(edge))
+                    self.assertEqual(check["start"], edge["time_review"]["start"])
+                    self.assertEqual(check["end"], edge["time_review"]["end"])
+                for key, boundary, offset in [("before", "start", -1), ("after", "end", 1)]:
+                    neighbor = check[key]
+                    self.assertEqual(dt.datetime.fromisoformat(neighbor["clock"]),
+                                     dt.datetime.fromisoformat(check[boundary]) + dt.timedelta(minutes=offset))
+                    adjacent = chart_at(neighbor["clock"], longitude)
+                    self.assertNotEqual(ziwei_history_key(chart), ziwei_history_key(adjacent))
+                    for field in ("chart_date", "hour", "year_ganzhi", "bureau", "ming", "shen"):
+                        self.assertEqual(neighbor[field], adjacent[field])
+                    ming = next(p for p in adjacent["palaces"] if p["name"] == "命宫")
+                    self.assertEqual(neighbor["main"], ming["main"])
+        corrected = chart_at("2000-01-31 23:30", 100)
+        check = corrected["time_review"]
+        self.assertTrue(check["changed"])
+        self.assertEqual((check["start"], check["end"]), ("2000-01-31 22:34", "2000-02-01 00:33"))
+        self.assertIn("校时已改变", build_ziwei_report(corrected)["plain_conclusion"])
+        midnight = chart_at("2024-02-10 00:59", None)["time_review"]
+        self.assertEqual((midnight["start"], midnight["end"]), ("2024-02-09 23:00", "2024-02-10 00:59"))
+        self.assertEqual(midnight["before"]["year_ganzhi"], "癸卯")
 
     def test_reject_invalid_birth(self):
         for args in [

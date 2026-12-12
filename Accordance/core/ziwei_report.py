@@ -176,6 +176,25 @@ def _ming_lines(palaces, body):
     return lines
 
 
+def _time_lines(chart):
+    check = chart["time_review"]
+    lines = [
+        f"按本次经度设置，东八区钟表时间从 {check['start']} 至 {check['end']}（含首尾整分钟）"
+        f"均按 {chart['chart_date']} {chart['hour']}时排同一本命盘。",
+    ]
+    if check["changed"]:
+        lines.append(f"若不校正，为 {check['uncorrected_date']} {check['uncorrected_hour']}时。"
+                     "本次以真太阳时为准。")
+    for label, item in (("前一时辰", check["before"]), ("后一时辰", check["after"])):
+        stars = "、".join(item["main"]) or "无实坐主星"
+        lines.append(
+            f"{label}｜钟表 {item['clock']}，排盘日 {item['chart_date']} {item['hour']}时，"
+            f"{item['year_ganzhi']}年，命宫在{item['ming']}（{stars}），身宫在{item['shen']}，{item['bureau']}。"
+        )
+    lines.append("若出生记录的误差跨过上述范围，请先核实时间。相邻时辰只供对照，不另写入历史。")
+    return lines
+
+
 def _period_lines(chart):
     periods = chart["periods"]
     leap = "闰" if periods["leap"] else ""
@@ -230,6 +249,8 @@ def build_ziwei_report(chart):
     hua = "，本宫有" + "、".join(seated) if seated else ""
     body_text = "命身同宫" if body is ming else f"身宫落在{body['name']}宫"
     conclusion = f"命宫{main}{hua}，{body_text}。{_reflection(stars)}？"
+    if chart["time_review"]["changed"]:
+        conclusion += "校时已改变时辰或排盘日，请查看时辰对照。"
     sections = []
 
     def section(title, items):
@@ -246,6 +267,7 @@ def build_ziwei_report(chart):
         f"{chart['year_ganzhi']}年 · {chart['yin_yang']} · {summary} · 紫微在{chart['ziwei']} · "
         f"命主{chart['ming_zhu']} · 身主{chart['shen_zhu']}。",
     ])
+    section("时辰对照", _time_lines(chart))
     section("命宫三方四正", _ming_lines(palaces, body))
     section("生年四化", _transform_lines(chart["transforms"]))
     section("格局线索", _pattern_lines(chart["pattern_analysis"]))

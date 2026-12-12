@@ -37,6 +37,8 @@ python main.py
 
 时间统一用东八区标准时间，东经可选。不采集位置，不把出生资料发给外部服务。Web 返回值含出生资料，请勿公开分享。详见[移植范围与历法约定](third_party/README.md)。
 
+时辰复核见 `raw_result.ziwei.time_review`。按本次经度设置，`start` 和 `end` 是同盘钟表时间的首尾整分钟。`before` 和 `after` 给出相邻一分钟的命身宫、命宫实坐主星和五行局。校时引起时支或排盘日变化时 `changed` 为真。这些字段含出生时间线索，不写入历史。
+
 运限查询日 `as_of` 可省略，默认东八区今天。可查公历出生日至 2100-12-31。换查询日仍是同一张本命盘，保留复排提醒。原有 `transforms` 与宫内 `transform` 均指生年四化。
 
 - `raw_result.ziwei.periods` 返回查询日的农历日期、闰月、归月和 `effective_date`。出生当天若排盘已跨日，生效日取排盘日。

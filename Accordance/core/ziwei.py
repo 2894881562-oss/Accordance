@@ -5,6 +5,7 @@ import datetime as dt
 import math
 import re
 from functools import lru_cache
+from typing import NamedTuple
 
 from config.bazi_data import GAN_ORDER
 from config.wuxing_rules import DIZHI_ORDER
@@ -88,15 +89,22 @@ def _palace_stem(stem, branch):
     return month_stem_index(stem, (branch - 2) % 12 + 1)
 
 
-def _star_positions(stem, year, month, day, hour, ming, shen, bureau):
-    """年干、年支、时支均从零起算，农历月份和日序从一起算。"""
+def _main_positions(day, bureau):
     # 初一从寅起，补足局数后，奇数退、偶数进。天府关于寅申轴对称。
     offset = (-day) % bureau
     ziwei = 1 + (day + offset) // bureau + (offset if offset % 2 == 0 else -offset)
     stars = {name: ziwei + delta for name, delta in ZIWEI_GROUP.items()}
     stars.update({name: 4 - ziwei + delta for name, delta in TIANFU_GROUP.items()})
 
-    m = month - 1
+    return {name: index % 12 for name, index in stars.items()}
+
+
+def _star_positions(base, hour):
+    """年干、年支、时支均从零起算，农历月份和日序从一起算。"""
+    stars = _main_positions(base.day, base.bureau)
+    stem, year, day = base.stem, base.branch, base.day
+    ming, shen = base.ming, base.shen
+    m = base.month - 1
     group = year % 4
     lu = (2, 3, 5, 6, 5, 6, 8, 9, 11, 0)[stem]
     # 默认 KY1，辛年魁寅钺午。
@@ -137,11 +145,25 @@ def _star_positions(stem, year, month, day, hour, ming, shen, bureau):
     return {name: index % 12 for name, index in stars.items()}
 
 
-def analyze_ziwei_birth(birth_date, birth_hour, birth_minute=0, gender="", longitude=None, *, as_of=None):
-    clock = parse_ziwei_birth(birth_date, birth_hour, birth_minute, gender, longitude)
-    solar = _solar_time(clock, longitude)
-    chart_date = solar.date() + dt.timedelta(days=int(solar.hour == 23))
-    hour = get_shichen_by_hour(solar.hour) - 1
+class _Placement(NamedTuple):
+    year: int
+    raw_month: int
+    day: int
+    month: int
+    ganzhi: str
+    stem: int
+    branch: int
+    ming: int
+    shen: int
+    bureau: int
+
+
+def _time_key(instant):
+    date = instant.date() + dt.timedelta(days=int(instant.hour == 23))
+    return date, get_shichen_by_hour(instant.hour) - 1
+
+
+def _placement(chart_date, hour):
     year, raw_month, day = _lunar(chart_date)
     # 上游 split 用原闰月日序安紫微，仅月系星和命身宫用分半后的月份。
     month = abs(raw_month) + int(raw_month < 0 and day > 15)
@@ -149,14 +171,66 @@ def analyze_ziwei_birth(birth_date, birth_hour, birth_minute=0, gender="", longi
     stem, branch = GAN_ORDER.index(ganzhi[0]), DIZHI_ORDER.index(ganzhi[1])
     ming, shen = (month + 1 - hour) % 12, (month + 1 + hour) % 12
     bureau = (3, 4, 2, 6, 5)[(_palace_stem(stem, ming) // 2 + ming % 6 // 2 + 1) % 5]
-    direction = 1 if (stem % 2 == 0) == (gender == "男") else -1
+    return _Placement(year, raw_month, day, month, ganzhi, stem, branch, ming, shen, bureau)
+
+
+def _time_review(clock, longitude, key):
+    """以钟表整分钟为单位求同盘区间。每个候选都重算均时差，包括跨日与跨年。"""
+    minute = dt.timedelta(minutes=1)
+
+    def first_change(step):
+        # 时辰约两小时。三个小时一定跨过至少一个边界，且不可能回到同一天同一时支。
+        same, other = 0, 180
+        while other - same > 1:
+            offset = (same + other) // 2
+            instant = clock + step * offset * minute
+            if _time_key(_solar_time(instant, longitude)) == key:
+                same = offset
+            else:
+                other = offset
+        return clock + step * other * minute
+
+    def preview(candidate):
+        date, hour = _time_key(_solar_time(candidate, longitude))
+        base = _placement(date, hour)
+        positions = _main_positions(base.day, base.bureau)
+        return {
+            "clock": candidate.isoformat(" ", timespec="minutes"), "chart_date": date.isoformat(),
+            "hour": DIZHI_ORDER[hour], "year_ganzhi": base.ganzhi, "bureau": BUREAUS[base.bureau],
+            "ming": DIZHI_ORDER[base.ming], "shen": DIZHI_ORDER[base.shen],
+            "main": [name for name, i in positions.items() if i == base.ming],
+        }
+
+    if longitude is None:
+        # 钟表时每个奇数整点交接，23 时和次日零时共用同一个子时。
+        offset = (clock.hour + 1) % 2 * 60 + clock.minute
+        before, after = clock - (offset + 1) * minute, clock + (120 - offset) * minute
+    else:
+        before, after = first_change(-1), first_change(1)
+    raw_date, raw_hour = _time_key(clock)
+    return {
+        "start": (before + minute).isoformat(" ", timespec="minutes"),
+        "end": (after - minute).isoformat(" ", timespec="minutes"),
+        "before": preview(before), "after": preview(after),
+        "uncorrected_date": raw_date.isoformat(), "uncorrected_hour": DIZHI_ORDER[raw_hour],
+        "changed": key != (raw_date, raw_hour),
+    }
+
+
+def analyze_ziwei_birth(birth_date, birth_hour, birth_minute=0, gender="", longitude=None, *, as_of=None):
+    clock = parse_ziwei_birth(birth_date, birth_hour, birth_minute, gender, longitude)
     reference = parse_reference_date(as_of, clock.date())
+    solar = _solar_time(clock, longitude)
+    chart_date, hour = _time_key(solar)
+    base = _placement(chart_date, hour)
+    stem, ming, shen, bureau = base.stem, base.ming, base.shen, base.bureau
+    direction = 1 if (stem % 2 == 0) == (gender == "男") else -1
     # 出生日当天若已按子时或真太阳时换日，运限不能倒退到出生前的农历年。
     effective = max(reference, chart_date)
     query_lunar = _lunar(effective)
-    age = query_lunar[0] - year + 1
-    positions = _star_positions(stem, branch, month, day, hour, ming, shen, bureau)
-    transforms = dict(zip(TRANSFORMS[ganzhi[0]], "禄权科忌"))
+    age = query_lunar[0] - base.year + 1
+    positions = _star_positions(base, hour)
+    transforms = dict(zip(TRANSFORMS[base.ganzhi[0]], "禄权科忌"))
     palaces = []
     for i, zhi in enumerate(DIZHI_ORDER):
         start = bureau + 10 * ((i - ming) * direction % 12)
@@ -183,11 +257,12 @@ def analyze_ziwei_birth(birth_date, birth_hour, birth_minute=0, gender="", longi
     return {
         "birth": clock.isoformat(" ", timespec="minutes"), "longitude": longitude,
         "solar_time": solar.isoformat(" "), "chart_date": chart_date.isoformat(),
-        "hour": DIZHI_ORDER[hour], "lunar_year": year, "lunar_month": abs(raw_month),
-        "leap": raw_month < 0, "month_used": month, "lunar_day": day, "year_ganzhi": ganzhi,
+        "time_review": _time_review(clock, longitude, (chart_date, hour)),
+        "hour": DIZHI_ORDER[hour], "lunar_year": base.year, "lunar_month": abs(base.raw_month),
+        "leap": base.raw_month < 0, "month_used": base.month, "lunar_day": base.day, "year_ganzhi": base.ganzhi,
         "gender": gender, "yin_yang": "阳阴"[stem % 2] + gender,
         "ming": DIZHI_ORDER[ming], "shen": DIZHI_ORDER[shen],
-        "ming_zhu": MING_ZHU[ming], "shen_zhu": SHEN_ZHU[branch % 6],
+        "ming_zhu": MING_ZHU[ming], "shen_zhu": SHEN_ZHU[base.branch % 6],
         "bureau": BUREAUS[bureau], "ziwei": DIZHI_ORDER[positions["紫微"]],
         "pattern_analysis": analyze_patterns(palaces),
         "palaces": palaces, "age": age, "as_of": reference.isoformat(),
