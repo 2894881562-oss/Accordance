@@ -14,6 +14,7 @@ from config.ziwei_data import (
 )
 from core.qi_context import get_shichen_by_hour, get_year_ganzhi
 from core.ziwei_patterns import analyze_patterns
+from core.ziwei_periods import analyze_periods, month_stem_index
 
 
 def _today():
@@ -39,6 +40,22 @@ def parse_ziwei_birth(birth_date, birth_hour, birth_minute, gender, longitude=No
     if longitude is not None and (type(longitude) not in (int, float) or not 0 <= longitude <= 180):
         raise ValueError("经度须为东经 0 至 180 度，不校正时请留空")
     return dt.datetime.combine(date, dt.time(birth_hour, birth_minute))
+
+
+def parse_reference_date(value, birth):
+    """查询日按公历日期选取，独立于出生时刻的经度校正。"""
+    if value is None or value == "":
+        return _today()
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}", value):
+        try:
+            value = dt.date(*map(int, value.split("-")))
+        except ValueError as exc:
+            raise ValueError("公历查询日期不存在") from exc
+    if type(value) is not dt.date:
+        raise ValueError("请填写公历查询日期，如 2026-01-01")
+    if value < birth or value.year > 2100:
+        raise ValueError("查询日期须在公历出生日至 2100-12-31 之间")
+    return value
 
 
 def _solar_time(clock, longitude):
@@ -68,7 +85,7 @@ def _lunar(date):
 
 def _palace_stem(stem, branch):
     # 五虎遁定寅宫干，按寅到丑顺行。
-    return ((stem % 5) * 2 + 2 + (branch - 2) % 12) % 10
+    return month_stem_index(stem, (branch - 2) % 12 + 1)
 
 
 def _star_positions(stem, year, month, day, hour, ming, shen, bureau):
@@ -133,8 +150,11 @@ def analyze_ziwei_birth(birth_date, birth_hour, birth_minute=0, gender="", longi
     ming, shen = (month + 1 - hour) % 12, (month + 1 + hour) % 12
     bureau = (3, 4, 2, 6, 5)[(_palace_stem(stem, ming) // 2 + ming % 6 // 2 + 1) % 5]
     direction = 1 if (stem % 2 == 0) == (gender == "男") else -1
-    today = as_of or _today()
-    age = max(1, _lunar(today)[0] - year + 1)
+    reference = parse_reference_date(as_of, clock.date())
+    # 出生日当天若已按子时或真太阳时换日，运限不能倒退到出生前的农历年。
+    effective = max(reference, chart_date)
+    query_lunar = _lunar(effective)
+    age = query_lunar[0] - year + 1
     positions = _star_positions(stem, branch, month, day, hour, ming, shen, bureau)
     transforms = dict(zip(TRANSFORMS[ganzhi[0]], "禄权科忌"))
     palaces = []
@@ -170,7 +190,8 @@ def analyze_ziwei_birth(birth_date, birth_hour, birth_minute=0, gender="", longi
         "ming_zhu": MING_ZHU[ming], "shen_zhu": SHEN_ZHU[branch % 6],
         "bureau": BUREAUS[bureau], "ziwei": DIZHI_ORDER[positions["紫微"]],
         "pattern_analysis": analyze_patterns(palaces),
-        "palaces": palaces, "age": age, "as_of": today.isoformat(),
+        "palaces": palaces, "age": age, "as_of": reference.isoformat(),
+        "periods": analyze_periods(palaces, age, effective, query_lunar),
         "direction": "顺行" if direction == 1 else "逆行",
         "transforms": [
             {"star": name, "type": kind, "palace": palaces[positions[name]]["name"]}
