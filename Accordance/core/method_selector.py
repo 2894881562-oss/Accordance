@@ -7,6 +7,8 @@
 
 import re
 
+from config.ziwei_patterns import PATTERN_KEYWORDS
+
 
 METHOD_PROFILES = {
     "full": {
@@ -50,10 +52,14 @@ METHOD_PROFILES = {
     "ziwei": {
         "menu": "10",
         "name": "紫微斗数",
-        "fit": "已知出生日期和时辰，想查看命身宫、星曜、四化与大限。",
-        "basis": "以农历月和时辰定命身宫，依五行局与农历日安紫微，合看十二宫。",
-        "keywords": ["紫微", "紫薇斗数", "斗数", "命宫", "身宫", "命身宫", "三方四正", "生年四化",
-                     "四化", "官禄宫", "财帛宫", "迁移宫", "夫妻宫", "福德宫", "十二宫", "大限排盘"],
+        "fit": "已知出生日期和时辰，想查看命身宫、星曜、四化、大限或核对格局。",
+        "basis": "以农历月和时辰定命身宫，依五行局与农历日安紫微，按星曜实坐宫位核对格局。",
+        "keywords": [
+            *PATTERN_KEYWORDS,
+            "紫微", "紫薇斗数", "斗数", "本命盘", "命宫", "身宫", "命身宫", "三方四正", "生年四化",
+            "四化", "官禄宫", "财帛宫", "迁移宫", "夫妻宫", "福德宫", "十二宫", "大限排盘",
+            "当前大限", "大限顺逆", "星曜庙旺", "空宫借星", "借对宫",
+        ],
     },
     "qimen": {
         "menu": "9",
@@ -225,8 +231,10 @@ def _build_route_context(text):
         labels["name"].append("名号笔画强场景")
 
     if ziwei_hit:
-        boosts["ziwei"] += 16
-        labels["ziwei"].append("紫微宫位与星曜")
+        # 完整格名比共享的「三奇」或问句中的「还是」更具体。
+        pattern_hit = _has_any(normalized, PATTERN_KEYWORDS)
+        boosts["ziwei"] += 21 if pattern_hit else 16
+        labels["ziwei"].append("紫微格局核对" if pattern_hit else "紫微宫位与星曜")
     if bazi_hit and not ziwei_hit:
         boosts["bazi"] += 14
         boosts["name"] -= 3
