@@ -84,10 +84,7 @@ class ZiweiPatternTests(unittest.TestCase):
     def test_pattern_limits_stay_local_and_do_not_change_match(self):
         chart = _sample("1990-1-1", 12)
         for p in chart["palaces"]:
-            for s in p["stars"]:
-                if s["name"] == "地空":
-                    p["stars"].remove(s)
-                    break
+            p["stars"] = [s for s in p["stars"] if s["name"] != "地空"]
         p = next(p for p in chart["palaces"] if p["name"] == "疾厄")
         p["stars"].append({"name": "地空", "brightness": "陷", "transform": "", "kind": "辅煞"})
         hit = next(r for r in analyze_patterns(chart["palaces"])["matches"] if r["id"] == "C01")

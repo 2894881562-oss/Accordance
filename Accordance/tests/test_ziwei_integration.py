@@ -115,10 +115,55 @@ class ZiweiIntegrationTests(unittest.TestCase):
             if not next(p for p in chart["palaces"] if p["name"] == "命宫")["main"]:
                 self.assertIn("借看迁移宫", report["plain_conclusion"])
                 empty = True
-            for line in lines["格局线索"]:
-                if "｜" in line:
-                    patterns.add(line.split("｜")[0])
-                    self.assertIn("在", line)
+            analysis = chart["pattern_analysis"]
+            evidence = [s for s in lines["格局线索"] if s.startswith("实盘见")]
+            self.assertEqual(len(evidence), len(analysis["matches"]) + len(analysis["partials"]))
+            for line in evidence:
+                self.assertIn("在", line)
+            for hit in analysis["matches"]:
+                patterns.update([hit["name"], *hit["related"]])
+                self.assertTrue(any(s.startswith(hit["name"] + "｜符合条件") for s in lines["格局线索"]))
+            for hit in analysis["partials"]:
+                self.assertTrue(any(s.startswith(hit["name"] + "｜条件未齐") for s in lines["格局线索"]))
+                for missing in hit["missing"]:
+                    self.assertIn(missing, "".join(lines["格局线索"]))
             json.dumps(report)
         self.assertTrue(empty)
-        self.assertEqual(patterns, {"紫府同宫", "双禄朝垣", "机月同梁", "杀破狼"})
+        self.assertTrue({"紫府同宫", "双禄朝垣", "机月同梁", "杀破狼"} <= patterns)
+
+    def test_double_stars_and_borrowed_stars_in_brief(self):
+        chart = analyze_ziwei_birth("1989-1-1", 6, 0, "男")
+        brief = build_ziwei_report(chart)["plain_conclusion"]
+        self.assertIn("紫微、贪狼", brief)
+        self.assertIn("贪狼化禄", brief)
+        self.assertIn("守住主线", brief)
+        self.assertNotIn("格局", brief)
+        next(p for p in chart["palaces"] if p["name"] == "命宫")["main"].reverse()
+        self.assertIn("守住主线", build_ziwei_report(chart)["plain_conclusion"])
+
+        chart = analyze_ziwei_birth("1989-2-1", 4, 0, "男")
+        report = build_ziwei_report(chart)
+        brief = report["plain_conclusion"]
+        self.assertIn("借看迁移宫的廉贞、贪狼", brief)
+        self.assertIn("本宫有右弼化科", brief)
+        self.assertNotIn("贪狼化禄", brief)
+        lines = {s["title"]: s["items"] for s in report["sections"]}
+        self.assertIn("右弼化科实坐", lines["命宫三方四正"][0])
+        self.assertTrue(any(s.startswith("迁移") and "贪狼化禄" in s for s in lines["生年四化"]))
+
+    def test_transform_groups_preserve_every_star_and_meaning(self):
+        def lines(chart):
+            return next(s["items"] for s in build_ziwei_report(chart)["sections"] if s["title"] == "生年四化")
+
+        chart = analyze_ziwei_birth("1981-2-10", 16, 0, "男")
+        original = lines(chart)
+        chart["transforms"].reverse()
+        self.assertEqual(lines(chart), original)
+        self.assertEqual(len(original), 3)
+        self.assertTrue(original[0].startswith("财帛"))
+        for text in ("巨门化禄（可用资源）", "太阳化权（责任与权限）", "文昌化忌（反复消耗）", "三化同宫"):
+            self.assertIn(text, original[0])
+        self.assertIn("文曲化科（成果与凭证）", original[1])
+        pair = lines(analyze_ziwei_birth("1990-1-1", 12, 0, "男"))[0]
+        for text in ("田宅", "武曲化禄", "文曲化忌", "双化同宫", "持续投入"):
+            self.assertIn(text, pair)

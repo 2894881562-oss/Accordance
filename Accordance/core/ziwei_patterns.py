@@ -233,29 +233,29 @@ class _Analysis:
                 target.append(f"{reason}（{facts}）")
 
         if code in {"C01", "C03"} and {"左辅", "右弼"} <= meet:
-            note(support, "左右同会", ("左辅", "右弼"))
+            note(support, "左辅右弼同会命宫三方四正", ("左辅", "右弼"))
         if code in {"C01", "C02", "G06", "G13"}:
-            note(support, "命宫三方四正见昌曲", [s for s in ("文昌", "文曲") if s in meet])
+            note(support, "命宫三方四正见文昌或文曲", [s for s in ("文昌", "文曲") if s in meet])
         if code in {"C02", "C05"} and ke in meet:
             note(support, "会化科", [ke])
         if code == "C03":
             note(support, "会禄或权", [s for s in (lu, quan) if s in meet])
         if code in {"C03", "C04", "G25"}:
-            note(limits, "命宫见空劫", [s for s in KONG_JIE if s in self.ming])
+            note(limits, "命宫见地空或地劫", [s for s in KONG_JIE if s in self.ming])
         if code in {"C02", "G19", "C14"}:
             note(limits, "命宫见四煞中的星曜", [s for s in HARD if s in self.ming])
         if ((code in {"C02", "C03", "G19"} and len(hard) >= 3)
                 or (code in {"C05", "G13"} and len(hard) >= 2)):
             note(limits, "命宫三方四正有多颗煞星", hard)
         if code == "C01":
-            note(limits, "紫府所在宫见空劫", [s for s in KONG_JIE if s in here])
+            note(limits, "紫府所在宫见地空或地劫", [s for s in KONG_JIE if s in here])
             local_hard = [s for s in HARD if s in here]
             if len(local_hard) >= 2:
                 note(limits, "紫府所在宫另见多颗煞星", local_hard)
         if code in {"C06", "C07", "C08"}:
-            note(limits, f"{first}所在宫见羊陀或空劫", [s for s in ("擎羊", "陀罗", *KONG_JIE) if s in here])
+            note(limits, f"{first}所在宫见擎羊、陀罗、地空或地劫", [s for s in ("擎羊", "陀罗", *KONG_JIE) if s in here])
             if code == "C08":
-                note(support, "命宫三方四正另见火铃", [s for s in ("火星", "铃星") if s in meet])
+                note(support, "命宫三方四正另见火星或铃星", [s for s in ("火星", "铃星") if s in meet])
         if code in {"C10", "C11", "C12"}:
             note(limits, "同宫另见煞星", [s for s in HARD if s in here])
         if code == "C09" and "擎羊" in here:

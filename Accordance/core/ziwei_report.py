@@ -3,6 +3,7 @@
 import hashlib
 
 from config.ziwei_data import PALACES
+from core.ziwei_patterns import FOUR
 
 # 用可回顾的具体行为解释传统星义，避免把象义写成确定事件。
 REFLECTIONS = {
@@ -27,7 +28,6 @@ TOPICS = {
     "迁移": "外部环境与适应", "仆役": "伙伴与团队", "官禄": "工作与职责",
     "田宅": "居住与家庭安排", "福德": "兴趣与内在满足", "父母": "长辈与支持",
 }
-FOUR = ("命宫", "财帛", "官禄", "迁移")
 
 
 def ziwei_history_key(chart):
@@ -63,31 +63,116 @@ def _stars_text(palace, kind):
     return "、".join(label(s) for s in palace["stars"] if s["kind"] == kind)
 
 
-def _patterns(palaces):
-    """只查实坐星，不能把借来的主星再次算入格局。"""
-    positions = {s["name"]: p["name"] for p in palaces.values() for s in p["stars"]}
-    meeting = {star for star, name in positions.items() if name in FOUR}
-    lu = next(s["name"] for p in palaces.values() for s in p["stars"] if s["transform"] == "禄")
-    candidates = []
-    if positions["紫微"] == positions["天府"]:
-        candidates.append(("紫府同宫", ("紫微", "天府")))
-    for name, stars in [
-        ("机月同梁", ("天机", "太阴", "天同", "天梁")),
-        ("杀破狼", ("七杀", "破军", "贪狼")),
-        ("双禄朝垣", (lu, "禄存")),
-    ]:
-        if meeting.issuperset(stars):
-            candidates.append((name, stars))
+# 以两颗主星的组合提问，不把排星顺序当作主次。键从紫微星系写到天府星系。
+PAIR_REFLECTIONS = {
+    "紫微天府": "定方向时，给后续执行留下了多少余力",
+    "紫微贪狼": "新机会不断出现时，你用什么标准守住主线",
+    "紫微天相": "承担统筹责任时，怎样让不同意见也能被听到",
+    "紫微七杀": "需要快速拍板时，哪些决定仍应留给团队",
+    "紫微破军": "主导改变时，想保留哪些已经有效的做法",
+    "天机太阴": "反复推演的计划里，哪一条假设最值得先验证",
+    "天机巨门": "对方案有疑问时，什么事实能帮双方结束争论",
+    "天机天梁": "替别人想办法时，是否先问过对方真正需要什么",
+    "太阳太阴": "对外承诺和自己需要的休息时间能否兼顾",
+    "太阳巨门": "公开表达不同意见前，哪些事实还需要查证",
+    "太阳天梁": "主动承担责任时，怎样避免包办别人的选择",
+    "武曲天府": "资源有限时，你准备留下多少机动余量",
+    "武曲贪狼": "面对多个机会，哪一个最值得先投入有限的精力",
+    "武曲天相": "分配任务和资源时，怎样让各方看懂依据",
+    "武曲七杀": "必须迅速行动时，什么条件会让你暂缓投入",
+    "武曲破军": "替换旧做法的成本，是否也算上了交接与返工",
+    "天同太阴": "哪些安稳来自充分准备，哪些来自暂时回避",
+    "天同巨门": "为了维持和气，有哪些分歧还没有说清",
+    "天同天梁": "照顾别人时，怎样给自己保留休息的空间",
+    "廉贞天府": "为守住承诺，需要提前留出什么资源",
+    "廉贞贪狼": "遇到有吸引力的新选择时，哪些约定需要先说明",
+    "廉贞天相": "规则与人情冲突时，你会怎样向两边解释取舍",
+    "廉贞七杀": "需要果断处理分歧时，怎样守住事先约定的边界",
+    "廉贞破军": "改变既有规则前，哪些受影响的人需要先参与讨论",
+}
+HUA_FOCUS = {"禄": "可用资源", "权": "责任与权限", "科": "成果与凭证", "忌": "反复消耗"}
+HUA_REVIEW = {
+    "禄权": "获得资源的同时，谁承担相应的责任？",
+    "禄科": "如何把已有条件转化为能核实的成果？",
+    "禄忌": "同一件事带来的便利，是否也伴随着持续投入？",
+    "权科": "负责决定的人能否清楚说明判断依据？",
+    "权忌": "反复卡住的环节，是否存在有责任却无权限的情况？",
+    "科忌": "已有凭证能否解释反复出现的疑问？",
+}
+
+
+def _reflection(stars):
+    if len(stars) == 1:
+        return REFLECTIONS[stars[0]]
+    pair = "".join(stars)
+    return PAIR_REFLECTIONS.get(pair) or PAIR_REFLECTIONS["".join(reversed(stars))]
+
+
+def _transform_lines(transforms):
+    """用四化类型而非数组位置关联释义，同宫时保留全部化星及其分工。"""
+    grouped = {}
+    for t in sorted(transforms, key=lambda t: "禄权科忌".index(t["type"])):
+        grouped.setdefault(t["palace"], []).append(t)
     lines = []
-    for name, stars in candidates:
-        evidence = "、".join(f"{s}{'化禄' if s == lu else ''}在{positions[s]}" for s in stars)
-        lines.append(f"{name}｜{evidence}。")
-    if not lines:
-        lines.append("未见紫府同宫、机月同梁、杀破狼或双禄朝垣的完整星组。")
-    checks = [f"{s}在{positions[s]}" for s in ("擎羊", "陀罗", "火星", "铃星", "地空", "地劫") if s in meeting]
-    if checks:
-        lines.append("命宫三方四正另见" + "、".join(checks) + "，须结合实际落宫一起看。")
-    lines.append("这里只核对四组星曜组合。其他宫的同宫组合不能直接当作坐命，不据此评定吉凶。")
+    for palace, group in grouped.items():
+        kinds = "".join(t["type"] for t in group)
+        stars = "、".join(f"{t['star']}化{t['type']}（{HUA_FOCUS[t['type']]}）" for t in group)
+        line = f"{palace}（{TOPICS[palace]}）｜{stars}。"
+        if len(group) >= 2:
+            review = HUA_REVIEW.get(kinds, "分别核对这些因素，哪些互相支持，哪些会争用同一份精力？")
+            line += f"{'双三四'[len(group) - 2]}化同宫，{review}"
+        lines.append(line)
+    return lines + ["四化随生年干固定，只记在实坐宫。同宫多化各有侧重，借星不把四化带到对宫。"]
+
+
+def _pattern_lines(analysis):
+    lines = []
+    if not analysis["matches"]:
+        lines.append("当前收录的规则未见完整组合。仍可逐宫核对主星和四化。")
+    for item in analysis["matches"] + analysis["partials"]:
+        state = "条件未齐" if item["missing"] else "符合条件"
+        if item["disputed"]:
+            state += " · 读法有分歧"
+        evidence = []
+        for e in item["evidence"]:
+            transform = "化" + e["transform"] if e["transform"] else ""
+            seat = "·".join(filter(None, [e["branch"], e["brightness"]]))
+            evidence.append(f"{e['star']}{transform}在{e['palace']}（{seat}）")
+        title = f"{item['name']}｜{state} · {item['scope']} · {item['source']}"
+        lines.append(f"{title}。{item['condition']}")
+        lines.append("实盘见" + "、".join(evidence) + "。")
+        if item["aliases"]:
+            lines.append("又称" + "、".join(item["aliases"]) + "。")
+        if item["related"]:
+            lines.append("同时符合" + "、".join(item["related"]) + "，合并解读。")
+        for key, label in (("support", "合参"), ("limits", "留意"), ("missing", "未满足")):
+            if item[key]:
+                lines.append(f"{label}｜" + "。".join(s.rstrip("。") for s in item[key]) + "。")
+        if item["reflection"]:
+            lines.append("复核｜" + item["reflection"])
+    return lines
+
+
+def _ming_lines(palaces, body):
+    ming = palaces["命宫"]
+    lines = []
+    for name in FOUR:
+        p = palaces[name]
+        stars = _stars_text(p, "主星") or _main_text(p)
+        # 空宫也可能有辅星实坐并带生年四化。
+        other = [s["name"] + "化" + s["transform"] for s in p["stars"]
+                 if s["kind"] != "主星" and s["transform"]]
+        if other:
+            stars += "，另有" + "、".join(other) + "实坐"
+        lines.append(f"{name}（{TOPICS[name]}）｜{stars}")
+    if not ming["main"]:
+        lines.append("命宫无实坐主星，借看迁移宫时，可对照环境变化前后的不同表现。")
+    if body["name"] == "命宫":
+        lines.append("命身同宫，可对照自己的判断和实际行动是否一致。")
+    else:
+        name = body["name"]
+        lines.append(f"身宫在{name}，{_main_text(body)}。回顾{TOPICS[name]}，实际行动与最初打算有何不同？")
+    lines.append("命宫与财帛、官禄三合，迁移为对宫。空宫只借对宫主星作参照。")
     return lines
 
 
@@ -100,8 +185,10 @@ def build_ziwei_report(chart):
     summary = f"{chart['bureau']} · 命宫在{chart['ming']} · 身宫在{chart['shen']}"
     stars = ming["main"] or ming["borrowed"]
     main = "主星为" + _main_text(ming) if ming["main"] else "无主星，借看迁移宫的" + "、".join(stars)
-    conclusion = f"命宫{main}，身宫{'与命宫重合' if body == ming else '落在' + body['name'] + '宫'}。"
-    conclusion += f"不妨想想，{REFLECTIONS[stars[0]]}？"
+    seated = [t["star"] + "化" + t["type"] for t in chart["transforms"] if t["palace"] == "命宫"]
+    hua = "，本宫有" + "、".join(seated) if seated else ""
+    body_text = "命身同宫" if body is ming else f"身宫落在{body['name']}宫"
+    conclusion = f"命宫{main}{hua}，{body_text}。{_reflection(stars)}？"
     sections = []
 
     def section(title, items):
@@ -118,16 +205,9 @@ def build_ziwei_report(chart):
         f"{chart['year_ganzhi']}年 · {chart['yin_yang']} · {summary} · 紫微在{chart['ziwei']} · "
         f"命主{chart['ming_zhu']} · 身主{chart['shen_zhu']}。",
     ])
-    section("命宫三方四正", [
-        f"{name}（{TOPICS[name]}）｜{_main_text(palaces[name])}" for name in FOUR
-    ] + ["命宫与财帛、官禄三合，迁移为对宫。空宫只借对宫主星作参照。"])
-    section("生年四化", [
-        f"{s['star']}化{s['type']}在{s['palace']}（{TOPICS[s['palace']]}）｜{hint}"
-        for s, hint in zip(chart["transforms"], (
-            "可利用的资源有哪些？", "谁有决定权，又由谁负责？", "哪些成果可以核实？", "哪件事容易反复消耗精力？",
-        ))
-    ] + ["四化随生年干固定。同宫有多化时逐项看，不相互抵消。"])
-    section("格局线索", _patterns(palaces))
+    section("命宫三方四正", _ming_lines(palaces, body))
+    section("生年四化", _transform_lines(chart["transforms"]))
+    section("格局线索", _pattern_lines(chart["pattern_analysis"]))
     stage = ("尚未进入首个大限" if chart["age"] < ordered[0]["decade"][0] else "已超出十二大限范围")
     if active:
         stage = f"当前大限在{active['name']}，可回顾{TOPICS[active['name']]}方面的实际变化"

@@ -37,6 +37,13 @@ python main.py
 
 时间统一用东八区标准时间，东经可选。不采集位置，不把出生资料发给外部服务。Web 返回值含出生资料，请勿公开分享。详见[移植范围与历法约定](third_party/README.md)。
 
+格局数据位于 `raw_result.ziwei.pattern_analysis`。命盘数据、解读和历史摘要各有用途，请勿把带出生资料的完整返回值写入历史。
+
+- `matches` 只收录符合当前判据的组合。按 `id` 和 `also` 可还原归并前的规则编号。`related` 为合并的格名，`aliases` 为别称。
+- `partials` 单列可解释的近似情况，`missing` 指出缺项。空宫借星不重复计入，未满足的组合不附解读。
+- `scope`、`condition`、`source`、`disputed` 分别标记范围、判据、出处和读法分歧。`evidence` 列出实坐星、宫位、地支、亮度和四化。`support` 和 `limits` 是合参提示，不改变是否符合条件。
+- 例如示例日期的 12 时 30 分按钟表时间排盘，天同在福德，机月同梁只列入 `partials`。武曲化禄、文曲化忌同时在田宅宫。
+
 ## 移动端 Web
 
 当前阶段按本机/同一局域网使用。电脑终端关闭、电脑休眠、断网或切换网络后，手机端会停止访问。
@@ -69,6 +76,7 @@ uvicorn web.app:app --host 0.0.0.0 --port 8000
 config/                    基础数据与规则
   bagua_data.py              八卦、八宫、体用生克象义
   ziwei_data.py             紫微星曜、四化、亮度与宫名
+  ziwei_patterns.py         格局条件、别名与复核建议
   bazi_data.py               八字十神、藏干、阶段与格局基础数据
   qimen_data.py              奇门九宫、八门、九星、八神、三奇六仪、六甲遁仪与场景规则
   hexagram_data.py            六十四卦全录（卦辞+爻辞+互错综映射）
@@ -83,6 +91,7 @@ config/                    基础数据与规则
 
 core/                    核心逻辑
   ziwei.py                    紫微斗数本命盘与真太阳时
+  ziwei_patterns.py           按实坐星核验格局和缺项
   ziwei_report.py             命身宫、三方四正、格局与大限报告
   bazi.py                     四柱八字基础分析 + 大运流年 + 临界时辰对照
   qimen.py                    奇门运筹分析（方位/时机窗口/格局诊断/遁甲/主客矩阵/行动方案/执行闸门/综合裁决/置信度，简化九宫盘）

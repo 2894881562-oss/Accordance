@@ -42,8 +42,11 @@ from core.qi_context import (
     get_yueling_by_solar,
 )
 from core.qimen import analyze_qimen
-from config.ziwei_data import BRIGHTNESS, MAIN_STARS, PALACES, SUPPORT_STARS, TRANSFORMS
-from core.ziwei_report import REFLECTIONS, TOPICS
+from config.ziwei_data import (
+    BRIGHTNESS, MAIN_STARS, PALACES, SUPPORT_STARS, TIANFU_GROUP, TRANSFORMS, ZIWEI_GROUP,
+)
+from config.ziwei_patterns import DISPUTED, RULES
+from core.ziwei_report import PAIR_REFLECTIONS, REFLECTIONS, TOPICS
 from core.zhuanggua import (
     SHI_YING_BY_PALACE_INDEX,
     get_changsheng_for_line,
@@ -1008,6 +1011,15 @@ def audit_ziwei_rules():
         issues.append(_issue("error", "紫微斗数", "十二宫与解读主题不一致"))
     if len(MAIN_STARS) != 14 or MAIN_STARS != set(REFLECTIONS):
         issues.append(_issue("error", "紫微斗数", "十四主星与解读缺失或不一致"))
+    pairs = {a + b for a, x in ZIWEI_GROUP.items() for b, y in TIANFU_GROUP.items() if (x - y) % 2 == 0}
+    if pairs != set(PAIR_REFLECTIONS):
+        issues.append(_issue("error", "紫微斗数", "双主星组合与合读提示不一致"))
+    names = [r.name for r in RULES.values()]
+    if len(set(names)) != len(names) or not DISPUTED <= RULES.keys():
+        issues.append(_issue("error", "紫微斗数", "格名重复或存疑条目缺失"))
+    for key, rule in RULES.items():
+        if not re.fullmatch(r"[GFPC][0-9]{2}", key) or not all((rule.name, rule.condition, rule.reflection)):
+            issues.append(_issue("error", "紫微斗数", "格局编号、判据或解读缺失", key))
     if set(TRANSFORMS) != set(TIANGAN_WUXING):
         issues.append(_issue("error", "紫微斗数", "生年四化缺少天干"))
     for stem, stars in TRANSFORMS.items():
